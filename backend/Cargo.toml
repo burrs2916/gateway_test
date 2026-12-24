@@ -1,0 +1,36 @@
+[package]
+name = "gateway-test"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "gateway-test"
+path = "src/main.rs"
+
+[dependencies]
+system = { path = "system" }
+tokio = { version = "1", features = ["full"] }
+anyhow = "1"
+
+# DDD 分层 workspace：vendor/flow-engine=flow-engine 内核，vendor/db-driver 为其 path 依赖（Rust 发布时拷入）。
+[workspace]
+resolver = "2"
+members = [
+    "system", "api", "application", "domain", "infrastructure", "common",
+    "vendor/flow-engine", "vendor/db-driver",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+
+[workspace.dependencies]
+tokio = { version = "1", features = ["full"] }
+axum = "0.7"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tracing = "0.1"
+tracing-subscriber = "0.3"
+async-stream = "0.3"
+anyhow = "1"
+toml = "0.8"

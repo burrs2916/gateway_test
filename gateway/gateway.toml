@@ -1,0 +1,20 @@
+# 智能数采边缘网关 · 工程清单
+# 本文件是网关工程的根标记：平台落点尺认它判「已是工程根」（幂等重跑不套娃）。
+schema = "idaq.gateway/v0"
+
+[gateway]
+name = "测试网关"
+identifier = "com.idaq.gateway_test"
+project_name = "gateway-test"
+version = "0.1.0"
+
+# 用于测试
+
+[base]
+# Rust 基座版本声明：基座化完成后由平台写入具体版本（当前为雏形占位）
+baseline = "placeholder"
+
+[flow]
+# 流程定义（Node-RED 范式 Flow JSON）：真身 gateway/flows.json 由网关编辑器
+# 发布时写入（E1 流程落盘，2026-12-03）；此处先声明入口，backend 基座化后按本段发现流程。
+main = "flows.json"

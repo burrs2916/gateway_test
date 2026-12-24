@@ -1,0 +1,170 @@
+name: Build Gateway (test + release)
+
+# 双通道：push/PR = 测试版产物(artifact，名带 TEST-<run号>)；v* tag = 正式版(Release + artifact)。
+# 拉取端：本工具「代码工程 · GitHub 产物」面板按通道列出并拉到工程根 releases/ 集中管理。
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+
+env:
+  CARGO_TERM_COLOR: always
+  BIN_NAME: gateway-test
+  PROJECT: gateway-test
+  # 通道标签由 ref 推导：tag → 正式版(tag 名)；否则 → 测试版(TEST-<run号>)。
+  # 写进 env 让 upload-artifact 的名称天然带通道，拉取端据此分流到 releases/TEST/ 与 releases/<tag>/。
+
+jobs:
+  build-linux:
+    name: Linux (x86_64)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Resolve channel
+        id: channel
+        shell: bash
+        run: |
+          if [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+            echo "label=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=" >> "$GITHUB_OUTPUT"
+            echo "label=TEST-${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install system libraries
+        run: sudo apt-get update && sudo apt-get install -y libssl-dev libsqlite3-dev
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-gnu
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: backend
+      - name: Test
+        run: cargo test --manifest-path backend/Cargo.toml
+      - name: Build release
+        run: cargo build --release --manifest-path backend/Cargo.toml --target x86_64-unknown-linux-gnu
+      - name: Package product
+        run: |
+          mkdir -p pkg
+          cp backend/target/x86_64-unknown-linux-gnu/release/${{ env.BIN_NAME }} pkg/
+          cp -r config.toml gateway frontend README.md pkg/ 2>/dev/null || true
+          cp run.sh pkg/ && chmod +x pkg/run.sh
+          tar -czf ${{ env.PROJECT }}-linux-x86_64.tar.gz -C pkg .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.channel.outputs.label }}-linux-x86_64
+          path: ${{ env.PROJECT }}-linux-x86_64.tar.gz
+          if-no-files-found: error
+          retention-days: 90
+
+  build-windows:
+    name: Windows (x86_64)
+    runs-on: windows-latest
+    env:
+      VCPKG_ROOT: 'C:\vcpkg'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Resolve channel
+        id: channel
+        shell: bash
+        run: |
+          if [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            echo "label=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          else
+            echo "label=TEST-${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install SQLite3 via vcpkg
+        run: vcpkg install sqlite3:x64-windows && vcpkg integrate install
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: backend
+      - name: Point libsqlite3-sys at vcpkg
+        shell: bash
+        run: |
+          echo "SQLITE3_LIB_DIR=${VCPKG_ROOT}/installed/x64-windows/lib" >> "$GITHUB_ENV"
+          echo "SQLITE3_INCLUDE_DIR=${VCPKG_ROOT}/installed/x64-windows/include" >> "$GITHUB_ENV"
+      - name: Build release
+        run: cargo build --release --manifest-path backend/Cargo.toml --target x86_64-pc-windows-msvc
+      - name: Package product
+        shell: bash
+        run: |
+          mkdir -p pkg
+          cp backend/target/x86_64-pc-windows-msvc/release/${{ env.BIN_NAME }}.exe pkg/
+          cp -r config.toml gateway frontend README.md pkg/ 2>/dev/null || true
+          cp run.bat pkg/
+          7z a ${{ env.PROJECT }}-windows-x86_64.zip pkg/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.channel.outputs.label }}-windows-x86_64
+          path: ${{ env.PROJECT }}-windows-x86_64.zip
+          if-no-files-found: error
+          retention-days: 90
+
+  build-macos:
+    name: macOS (aarch64 + x86_64)
+    runs-on: macos-latest
+    strategy:
+      matrix:
+        target: [aarch64-apple-darwin, x86_64-apple-darwin]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Resolve channel
+        id: channel
+        shell: bash
+        run: |
+          if [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            echo "label=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          else
+            echo "label=TEST-${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: backend
+      - name: Build release
+        run: cargo build --release --manifest-path backend/Cargo.toml --target ${{ matrix.target }}
+      - name: Package product
+        run: |
+          mkdir -p pkg
+          cp backend/target/${{ matrix.target }}/release/${{ env.BIN_NAME }} pkg/
+          cp -r config.toml gateway frontend README.md pkg/ 2>/dev/null || true
+          cp run.sh pkg/ && chmod +x pkg/run.sh
+          tar -czf ${{ env.PROJECT }}-macos-${{ matrix.target }}.tar.gz -C pkg .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.channel.outputs.label }}-macos-${{ matrix.target }}
+          path: ${{ env.PROJECT }}-macos-${{ matrix.target }}.tar.gz
+          if-no-files-found: error
+          retention-days: 90
+
+  release:
+    name: Publish Release (正式版 only, v* tag)
+    needs: [build-linux, build-windows, build-macos]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+      - name: Flatten artifacts
+        run: |
+          # artifact 以「标签-平台」分目录下载；正式版只需 tag 通道那批，TEST- 是测试版不入 Release。
+          mkdir -p release-assets
+          for d in dist/*; do
+            case "$(basename "$d")" in
+              TEST-*) continue ;;
+            esac
+            cp -f "$d"/* release-assets/ 2>/dev/null || true
+          done
+      - uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: release-assets/*

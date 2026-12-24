@@ -1,0 +1,745 @@
+{
+  "meta": {
+    "specVersion": "1.0.0",
+    "contractDigest": "fnv1a-708dd900",
+    "purpose": "智能数采边缘网关 · 网关编辑设计面冷启动选型：先按 family / typeNo 找节点，再用 gateway-api.json 看全量 configSchema。空间大屏见 studio-brief.json；底座继承的通用组件目录见 component-brief.json（非本项目设计面）；智能主链未实现环节见 actions.json 的 knownGaps。JSONata 表达式可用函数手册见 gateway-api.json 的 jsonataFunctions（编辑器插入候选同源）。"
+  },
+  "nodes": [
+    {
+      "typeNo": 1,
+      "type": "idaq-inject",
+      "family": "common",
+      "label": "定时触发",
+      "enName": "inject",
+      "inputs": 0,
+      "outputs": 1,
+      "executorStatus": "implemented-in-shared-crate",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 2,
+      "type": "idaq-debug",
+      "family": "common",
+      "label": "调试输出",
+      "enName": "debug",
+      "inputs": 1,
+      "outputs": 0,
+      "executorStatus": "implemented-in-shared-crate",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 3,
+      "type": "idaq-modbus-tcp-in",
+      "family": "network",
+      "label": "Modbus TCP 轮询",
+      "enName": "modbus in",
+      "inputs": 0,
+      "outputs": 1,
+      "executorStatus": "implemented-in-shared-crate",
+      "configNodeType": "idaq-channel-config"
+    },
+    {
+      "typeNo": 4,
+      "type": "idaq-mqtt-in",
+      "family": "network",
+      "label": "MQTT 订阅",
+      "enName": "mqtt in",
+      "inputs": 0,
+      "outputs": 1,
+      "executorStatus": "implemented-in-shared-crate",
+      "configNodeType": "idaq-broker-config"
+    },
+    {
+      "typeNo": 5,
+      "type": "idaq-scale",
+      "family": "function",
+      "label": "缩放系数",
+      "enName": "scale",
+      "inputs": 1,
+      "outputs": 1,
+      "executorStatus": "implemented-in-shared-crate",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 6,
+      "type": "idaq-deadband",
+      "family": "function",
+      "label": "坏值/死区过滤",
+      "enName": "deadband",
+      "inputs": 1,
+      "outputs": 1,
+      "executorStatus": "implemented-in-shared-crate",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 7,
+      "type": "idaq-mqtt-out",
+      "family": "network",
+      "label": "MQTT 上报",
+      "enName": "mqtt out",
+      "inputs": 1,
+      "outputs": 0,
+      "executorStatus": "implemented-in-shared-crate",
+      "configNodeType": "idaq-broker-config"
+    },
+    {
+      "typeNo": 8,
+      "type": "http in",
+      "family": "network",
+      "label": "HTTP 入口",
+      "enName": "http in",
+      "inputs": 0,
+      "outputs": 1,
+      "executorStatus": "passthrough-parity-placeholder",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 9,
+      "type": "http response",
+      "family": "network",
+      "label": "HTTP 响应",
+      "enName": "http response",
+      "inputs": 1,
+      "outputs": 0,
+      "executorStatus": "passthrough-parity-placeholder",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 10,
+      "type": "http request",
+      "family": "network",
+      "label": "HTTP 请求",
+      "enName": "http request",
+      "inputs": 1,
+      "outputs": 1,
+      "executorStatus": "passthrough-parity-placeholder",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 11,
+      "type": "websocket in",
+      "family": "network",
+      "label": "WebSocket 接入",
+      "enName": "websocket in",
+      "inputs": 0,
+      "outputs": 1,
+      "executorStatus": "passthrough-parity-placeholder",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 12,
+      "type": "websocket out",
+      "family": "network",
+      "label": "WebSocket 发送",
+      "enName": "websocket out",
+      "inputs": 1,
+      "outputs": 0,
+      "executorStatus": "passthrough-parity-placeholder",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 13,
+      "type": "tcp in",
+      "family": "network",
+      "label": "TCP 接入",
+      "enName": "tcp in",
+      "inputs": 0,
+      "outputs": 1,
+      "executorStatus": "passthrough-parity-placeholder",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 14,
+      "type": "tcp out",
+      "family": "network",
+      "label": "TCP 发送",
+      "enName": "tcp out",
+      "inputs": 1,
+      "outputs": 0,
+      "executorStatus": "passthrough-parity-placeholder",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 15,
+      "type": "tcp request",
+      "family": "network",
+      "label": "TCP 请求",
+      "enName": "tcp request",
+      "inputs": 1,
+      "outputs": 1,
+      "executorStatus": "passthrough-parity-placeholder",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 16,
+      "type": "udp in",
+      "family": "network",
+      "label": "UDP 接入",
+      "enName": "udp in",
+      "inputs": 0,
+      "outputs": 1,
+      "executorStatus": "passthrough-parity-placeholder",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 17,
+      "type": "udp out",
+      "family": "network",
+      "label": "UDP 发送",
+      "enName": "udp out",
+      "inputs": 1,
+      "outputs": 0,
+      "executorStatus": "passthrough-parity-placeholder",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 18,
+      "type": "split",
+      "family": "sequence",
+      "label": "拆分",
+      "enName": "split",
+      "inputs": 1,
+      "outputs": 1,
+      "executorStatus": "passthrough-parity-placeholder",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 19,
+      "type": "join",
+      "family": "sequence",
+      "label": "合并",
+      "enName": "join",
+      "inputs": 1,
+      "outputs": 1,
+      "executorStatus": "passthrough-parity-placeholder",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 20,
+      "type": "sort",
+      "family": "sequence",
+      "label": "排序",
+      "enName": "sort",
+      "inputs": 1,
+      "outputs": 1,
+      "executorStatus": "passthrough-parity-placeholder",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 21,
+      "type": "batch",
+      "family": "sequence",
+      "label": "分批",
+      "enName": "batch",
+      "inputs": 1,
+      "outputs": 1,
+      "executorStatus": "passthrough-parity-placeholder",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 22,
+      "type": "idaq-parse-generic",
+      "family": "parser",
+      "label": "通用帧解析",
+      "enName": "parse",
+      "inputs": 1,
+      "outputs": 1,
+      "executorStatus": "implemented-in-shared-crate",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 23,
+      "type": "function",
+      "family": "function",
+      "label": "自定义代码",
+      "enName": "function",
+      "inputs": 1,
+      "outputs": 1,
+      "executorStatus": "passthrough-parity-placeholder",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 24,
+      "type": "idaq-switch",
+      "family": "function",
+      "label": "条件分流",
+      "enName": "switch",
+      "inputs": 1,
+      "outputs": 1,
+      "executorStatus": "implemented-in-shared-crate",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 25,
+      "type": "idaq-change",
+      "family": "function",
+      "label": "规则改写",
+      "enName": "change",
+      "inputs": 1,
+      "outputs": 1,
+      "executorStatus": "implemented-in-shared-crate",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 26,
+      "type": "idaq-range",
+      "family": "function",
+      "label": "量程映射",
+      "enName": "range",
+      "inputs": 1,
+      "outputs": 1,
+      "executorStatus": "implemented-in-shared-crate",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 27,
+      "type": "template",
+      "family": "function",
+      "label": "消息模板",
+      "enName": "template",
+      "inputs": 1,
+      "outputs": 1,
+      "executorStatus": "passthrough-parity-placeholder",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 28,
+      "type": "idaq-delay",
+      "family": "function",
+      "label": "延时/限流",
+      "enName": "delay",
+      "inputs": 1,
+      "outputs": 1,
+      "executorStatus": "implemented-in-shared-crate",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 29,
+      "type": "trigger",
+      "family": "function",
+      "label": "触发器",
+      "enName": "trigger",
+      "inputs": 1,
+      "outputs": 1,
+      "executorStatus": "passthrough-parity-placeholder",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 30,
+      "type": "exec",
+      "family": "function",
+      "label": "执行命令",
+      "enName": "exec",
+      "inputs": 1,
+      "outputs": 1,
+      "executorStatus": "passthrough-parity-placeholder",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 31,
+      "type": "idaq-rbe",
+      "family": "function",
+      "label": "变化上报",
+      "enName": "filter",
+      "inputs": 1,
+      "outputs": 1,
+      "executorStatus": "implemented-in-shared-crate",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 32,
+      "type": "complete",
+      "family": "common",
+      "label": "完成监听",
+      "enName": "complete",
+      "inputs": 0,
+      "outputs": 1,
+      "executorStatus": "passthrough-parity-placeholder",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 33,
+      "type": "idaq-catch",
+      "family": "common",
+      "label": "错误捕获",
+      "enName": "catch",
+      "inputs": 1,
+      "outputs": 1,
+      "executorStatus": "implemented-in-shared-crate",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 34,
+      "type": "status",
+      "family": "common",
+      "label": "状态监听",
+      "enName": "status",
+      "inputs": 0,
+      "outputs": 1,
+      "executorStatus": "passthrough-parity-placeholder",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 35,
+      "type": "link in",
+      "family": "common",
+      "label": "链接输入",
+      "enName": "link in",
+      "inputs": 0,
+      "outputs": 1,
+      "executorStatus": "passthrough-parity-placeholder",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 36,
+      "type": "link call",
+      "family": "common",
+      "label": "链接调用",
+      "enName": "link call",
+      "inputs": 1,
+      "outputs": 1,
+      "executorStatus": "passthrough-parity-placeholder",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 37,
+      "type": "link out",
+      "family": "common",
+      "label": "链接输出",
+      "enName": "link out",
+      "inputs": 1,
+      "outputs": 0,
+      "executorStatus": "passthrough-parity-placeholder",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 38,
+      "type": "comment",
+      "family": "common",
+      "label": "注释",
+      "enName": "comment",
+      "inputs": 0,
+      "outputs": 0,
+      "executorStatus": "passthrough-parity-placeholder",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 39,
+      "type": "csv",
+      "family": "parser",
+      "label": "CSV 解析",
+      "enName": "csv",
+      "inputs": 1,
+      "outputs": 1,
+      "executorStatus": "passthrough-parity-placeholder",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 40,
+      "type": "html",
+      "family": "parser",
+      "label": "HTML 提取",
+      "enName": "html",
+      "inputs": 1,
+      "outputs": 1,
+      "executorStatus": "passthrough-parity-placeholder",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 41,
+      "type": "json",
+      "family": "parser",
+      "label": "JSON 解析",
+      "enName": "json",
+      "inputs": 1,
+      "outputs": 1,
+      "executorStatus": "passthrough-parity-placeholder",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 42,
+      "type": "xml",
+      "family": "parser",
+      "label": "XML 解析",
+      "enName": "xml",
+      "inputs": 1,
+      "outputs": 1,
+      "executorStatus": "passthrough-parity-placeholder",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 43,
+      "type": "yaml",
+      "family": "parser",
+      "label": "YAML 解析",
+      "enName": "yaml",
+      "inputs": 1,
+      "outputs": 1,
+      "executorStatus": "passthrough-parity-placeholder",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 44,
+      "type": "file",
+      "family": "storage",
+      "label": "写入文件",
+      "enName": "write file",
+      "inputs": 1,
+      "outputs": 1,
+      "executorStatus": "passthrough-parity-placeholder",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 45,
+      "type": "file in",
+      "family": "storage",
+      "label": "读取文件",
+      "enName": "read file",
+      "inputs": 1,
+      "outputs": 1,
+      "executorStatus": "passthrough-parity-placeholder",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 46,
+      "type": "watch",
+      "family": "storage",
+      "label": "监视文件",
+      "enName": "watch",
+      "inputs": 0,
+      "outputs": 1,
+      "executorStatus": "passthrough-parity-placeholder",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 47,
+      "type": "idaq-ui-value",
+      "family": "display",
+      "label": "数值卡片",
+      "enName": "ui value",
+      "inputs": 1,
+      "outputs": 0,
+      "executorStatus": "passthrough-parity-placeholder",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 48,
+      "type": "idaq-ui-chart",
+      "family": "display",
+      "label": "实时曲线",
+      "enName": "ui chart",
+      "inputs": 1,
+      "outputs": 0,
+      "executorStatus": "passthrough-parity-placeholder",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 49,
+      "type": "idaq-ui-status",
+      "family": "display",
+      "label": "状态指示",
+      "enName": "ui status",
+      "inputs": 1,
+      "outputs": 0,
+      "executorStatus": "passthrough-parity-placeholder",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 50,
+      "type": "idaq-spatial-screen",
+      "family": "display",
+      "label": "空间大屏",
+      "enName": "spatial screen",
+      "inputs": 1,
+      "outputs": 0,
+      "executorStatus": "passthrough-parity-placeholder",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 51,
+      "type": "idaq-db-query",
+      "family": "datasource",
+      "label": "数据库查询",
+      "enName": "db query",
+      "inputs": 1,
+      "outputs": 1,
+      "executorStatus": "implemented-in-shared-crate",
+      "configNodeType": "idaq-db-config"
+    },
+    {
+      "typeNo": 52,
+      "type": "idaq-db-write",
+      "family": "datasource",
+      "label": "数据库写入",
+      "enName": "db write",
+      "inputs": 1,
+      "outputs": 1,
+      "executorStatus": "implemented-in-shared-crate",
+      "configNodeType": "idaq-db-config"
+    },
+    {
+      "typeNo": 53,
+      "type": "idaq-tsdb-write",
+      "family": "datasource",
+      "label": "时序库写入",
+      "enName": "tsdb write",
+      "inputs": 1,
+      "outputs": 1,
+      "executorStatus": "implemented-in-shared-crate",
+      "configNodeType": "idaq-db-config"
+    },
+    {
+      "typeNo": 54,
+      "type": "idaq-redis-cmd",
+      "family": "datasource",
+      "label": "Redis 命令",
+      "enName": "redis cmd",
+      "inputs": 1,
+      "outputs": 1,
+      "executorStatus": "implemented-in-shared-crate",
+      "configNodeType": "idaq-db-config"
+    },
+    {
+      "typeNo": 55,
+      "type": "idaq-mongo-write",
+      "family": "datasource",
+      "label": "文档库写入",
+      "enName": "mongo write",
+      "inputs": 1,
+      "outputs": 1,
+      "executorStatus": "implemented-in-shared-crate",
+      "configNodeType": "idaq-db-config"
+    },
+    {
+      "typeNo": 56,
+      "type": "idaq-db-stream",
+      "family": "datasource",
+      "label": "库端订阅",
+      "enName": "db stream",
+      "inputs": 0,
+      "outputs": 1,
+      "executorStatus": "implemented-in-shared-crate",
+      "configNodeType": "idaq-db-config"
+    },
+    {
+      "typeNo": 57,
+      "type": "idaq-s3-put",
+      "family": "datasource",
+      "label": "对象存储写入",
+      "enName": "s3 put",
+      "inputs": 1,
+      "outputs": 1,
+      "executorStatus": "implemented-in-shared-crate",
+      "configNodeType": "idaq-db-config"
+    },
+    {
+      "typeNo": 58,
+      "type": "idaq-modbus-rtu-in",
+      "family": "datasource",
+      "label": "Modbus RTU 采集",
+      "enName": "modbus rtu in",
+      "inputs": 0,
+      "outputs": 1,
+      "executorStatus": "implemented-in-shared-crate",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 59,
+      "type": "idaq-opc-ua-in",
+      "family": "datasource",
+      "label": "OPC UA 订阅",
+      "enName": "opc ua in",
+      "inputs": 0,
+      "outputs": 1,
+      "executorStatus": "implemented-in-shared-crate",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 60,
+      "type": "idaq-snmp-get",
+      "family": "datasource",
+      "label": "SNMP GET",
+      "enName": "snmp get",
+      "inputs": 0,
+      "outputs": 1,
+      "executorStatus": "implemented-in-shared-crate",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 61,
+      "type": "idaq-kafka-out",
+      "family": "datasource",
+      "label": "Kafka 上报",
+      "enName": "kafka out",
+      "inputs": 1,
+      "outputs": 0,
+      "executorStatus": "implemented-in-shared-crate",
+      "configNodeType": "idaq-broker-config"
+    },
+    {
+      "typeNo": 62,
+      "type": "idaq-ui-table",
+      "family": "display",
+      "label": "画面表格",
+      "enName": "ui table",
+      "inputs": 1,
+      "outputs": 0,
+      "executorStatus": "passthrough-parity-placeholder",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 63,
+      "type": "idaq-ui-web",
+      "family": "display",
+      "label": "画面网页",
+      "enName": "ui web",
+      "inputs": 1,
+      "outputs": 0,
+      "executorStatus": "passthrough-parity-placeholder",
+      "configNodeType": null
+    },
+    {
+      "typeNo": 64,
+      "type": "idaq-ui-event",
+      "family": "display",
+      "label": "画面事件",
+      "enName": "ui event",
+      "inputs": 0,
+      "outputs": 1,
+      "executorStatus": "passthrough-parity-placeholder",
+      "configNodeType": null
+    }
+  ],
+  "families": {
+    "common": "通用",
+    "function": "功能",
+    "network": "网络",
+    "datasource": "数据源",
+    "sequence": "序列",
+    "parser": "解析",
+    "storage": "存储",
+    "display": "显示"
+  },
+  "truthSources": [
+    {
+      "path": "gateway/flows.json",
+      "role": "流程拓扑与节点配置的唯一真源；发布由 SceneDSL.flows 写出。"
+    },
+    {
+      "path": "gateway/editor-config.json",
+      "role": "视口/网格/缩略图开关镜像；config_get/config_set 读写。"
+    },
+    {
+      "path": "gateway/screens/<id>.json",
+      "role": "空间大屏 profile 文件真源；screen_* 读写。"
+    },
+    {
+      "path": "scenes 表",
+      "role": "场景与 SceneDSL 真源；scene_* / scene_patch 冷启动读写。"
+    },
+    {
+      "path": "screen_scenes 表",
+      "role": "gateway/screens 文件库镜像副本；studio_* 只读写副本。"
+    }
+  ]
+}

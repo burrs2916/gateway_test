@@ -1,0 +1,9 @@
+[package]
+name = "infrastructure"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+flow-engine = { path = "../vendor/flow-engine" }
+serde_json = { workspace = true }
+tracing = { workspace = true }

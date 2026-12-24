@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "generatedBy": "idaq-craft/new-gateway-wizard",
+  "repo": "https://github.com/burrs2916/gateway_test",
+  "repoRef": {
+    "owner": "burrs2916",
+    "repo": "gateway_test"
+  },
+  "branch": "main",
+  "actionsEnabled": true,
+  "releaseOnTag": true,
+  "workflow": ".github/workflows/build.yml",
+  "secrets": [
+    "GITHUB_TOKEN (Actions 自带，勿手配)",
+    "如需本地 push：个人访问令牌存本机，不进工程"
+  ]
+}

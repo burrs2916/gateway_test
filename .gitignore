@@ -1,0 +1,17 @@
+# 编译产物与运行态
+target/
+data/*.db*
+*.log
+
+# 初始化前的本地备份快照（可恢复，不进版本库）
+idaqcraft/.backup/
+
+# 前端依赖（npm install 产物）
+node_modules/
+
+# macOS / 编辑器 / 本地环境噪声
+.DS_Store
+**/.DS_Store
+*.local
+.env
+.env.local

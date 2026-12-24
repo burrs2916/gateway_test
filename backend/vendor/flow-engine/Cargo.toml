@@ -1,0 +1,45 @@
+[package]
+name = "flow-engine"
+version = "0.1.0"
+edition = "2021"
+description = "Node-RED 范式流程执行内核（同核共享）：Flow JSON → Tokio 任务图 + 执行器注册表"
+
+[dependencies]
+tokio = { version = "1", features = ["full"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tracing = "0.1"
+async-trait = "0.1"
+# JSONata 表达式（inject vt=jsonata / change 表达式求值），对齐 Node-RED 的完整表达式语义。
+jsonata-core = "2.3.4"
+
+# M-C 真协议：南向 Modbus TCP 轮询 + 北向 MQTT 上报。
+tokio-modbus = { version = "0.16", default-features = false, features = ["tcp"] }
+rumqttc = "0.24"
+# Modbus RTU（能力编号 58）：串口链路。纯 Rust 实现、无原生库依赖，故不进 feature 分档
+# ——生成工程若不用串口，编译器会因未引用而剔除。
+serial2 = "0.2"
+
+# 数据源执行体：与主应用命令面共用同一份驱动实现（同核制）。
+db-driver = { path = "../db-driver", default-features = false, features = ["sqlite", "postgres", "mysql", "http-sql"], optional = true }
+
+# 时间戳列格式化（写入节点 tsMode、epoch 归一）+ inject cron 调度的本地时间计算。
+# 非 optional：cron 是核心 inject 能力，不能被 feature 分档关掉导致编译失败。
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+
+# 数据源执行体（idaq-db-query / idaq-db-write）：按 feature 分档，生成工程可关掉以减体积。
+[features]
+default = ["datasource-sql"]
+# 关系库 / 时序库 SQL 通路（51/52；53 的 ClickHouse 分支）
+datasource-sql = ["dep:db-driver"]
+# Redis 命令（54）与订阅（56 的 redis-sub）
+datasource-cache = ["datasource-sql", "db-driver/redis"]
+# MongoDB 写入（55）与变更流（56 的 mongo-change）
+datasource-doc = ["datasource-sql", "db-driver/mongodb"]
+# 对象存储写入（57）
+datasource-s3 = ["datasource-sql", "db-driver/s3"]
+# 库端订阅 / 轮询式数据源入口（56：pg-notify / sql-poll / redis-sub / mongo-change）
+datasource-stream = ["datasource-sql", "db-driver/redis", "db-driver/mongodb"]
+# 一键全开（现场联调与 CI 用；生成工程可按需只留用到的档）
+datasource-all = ["datasource-sql", "datasource-cache", "datasource-doc", "datasource-s3", "datasource-stream"]

@@ -1,0 +1,19 @@
+[package]
+name = "system"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+api = { path = "../api" }
+application = { path = "../application" }
+infrastructure = { path = "../infrastructure" }
+common = { path = "../common" }
+domain = { path = "../domain" }
+axum = { workspace = true }
+tokio = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+anyhow = { workspace = true }
+toml = { workspace = true }

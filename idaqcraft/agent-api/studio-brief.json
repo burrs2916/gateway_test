@@ -1,0 +1,394 @@
+{
+  "meta": {
+    "specVersion": "1.0.0",
+    "contractDigest": "fnv1a-6099dcc4",
+    "purpose": "智能数采边缘网关 · 空间大屏设计面冷启动选型：按类别/typeNo 找大屏组件；全量配置字段看 studio-api.json。网关编辑见 gateway-brief.json；底座继承的通用组件目录见 component-brief.json（非本项目设计面）；智能主链未实现环节见 actions.json 的 knownGaps。"
+  },
+  "components": [
+    {
+      "typeNo": 1,
+      "type": "text",
+      "label": "文本",
+      "category": "basic",
+      "hidden": false,
+      "defaultSize": {
+        "w": 3,
+        "h": 1
+      },
+      "configKeys": [
+        "content",
+        "fontSize",
+        "fontWeight",
+        "color",
+        "textAlign"
+      ]
+    },
+    {
+      "typeNo": 2,
+      "type": "image",
+      "label": "图片",
+      "category": "basic",
+      "hidden": false,
+      "defaultSize": {
+        "w": 4,
+        "h": 3
+      },
+      "configKeys": [
+        "source",
+        "fit",
+        "borderRadius"
+      ]
+    },
+    {
+      "typeNo": 3,
+      "type": "shape",
+      "label": "形状",
+      "category": "basic",
+      "hidden": false,
+      "defaultSize": {
+        "w": 3,
+        "h": 2
+      },
+      "configKeys": [
+        "shapeType",
+        "fill",
+        "stroke",
+        "strokeWidth",
+        "borderRadius"
+      ]
+    },
+    {
+      "typeNo": 4,
+      "type": "echart",
+      "label": "ECharts图表",
+      "category": "chart",
+      "hidden": false,
+      "defaultSize": {
+        "w": 5,
+        "h": 4
+      },
+      "configKeys": [
+        "theme",
+        "option"
+      ]
+    },
+    {
+      "typeNo": 5,
+      "type": "metric",
+      "label": "指标卡",
+      "category": "chart",
+      "hidden": false,
+      "defaultSize": {
+        "w": 3,
+        "h": 2
+      },
+      "configKeys": [
+        "title",
+        "value",
+        "unit",
+        "color"
+      ]
+    },
+    {
+      "typeNo": 6,
+      "type": "map-tile",
+      "label": "瓦片地图",
+      "category": "map",
+      "hidden": false,
+      "defaultSize": {
+        "w": 10,
+        "h": 8
+      },
+      "configKeys": [
+        "mapLibraryId",
+        "tileUrl",
+        "crs",
+        "center",
+        "zoom",
+        "minZoom",
+        "maxZoom",
+        "pitch",
+        "bearing",
+        "showControls"
+      ]
+    },
+    {
+      "typeNo": 7,
+      "type": "map-cad",
+      "label": "CAD图纸",
+      "category": "map",
+      "hidden": false,
+      "defaultSize": {
+        "w": 10,
+        "h": 8
+      },
+      "configKeys": [
+        "mapLibraryId",
+        "fitMode",
+        "backgroundColor",
+        "backgroundOpacity",
+        "lineColor",
+        "contentOpacity",
+        "showBorder",
+        "borderColor",
+        "borderWidth"
+      ]
+    },
+    {
+      "typeNo": 8,
+      "type": "map-blueprint",
+      "label": "图片蓝图",
+      "category": "map",
+      "hidden": false,
+      "defaultSize": {
+        "w": 10,
+        "h": 8
+      },
+      "configKeys": [
+        "mapLibraryId",
+        "imageUrl",
+        "bounds",
+        "opacity",
+        "showBaseMap",
+        "baseMapUrl"
+      ]
+    },
+    {
+      "typeNo": 9,
+      "type": "map-globe",
+      "label": "三维地球",
+      "category": "map",
+      "hidden": false,
+      "defaultSize": {
+        "w": 10,
+        "h": 8
+      },
+      "configKeys": [
+        "ionAccessToken",
+        "terrainEnabled",
+        "imageryProvider",
+        "center",
+        "zoom",
+        "pitch"
+      ]
+    },
+    {
+      "typeNo": 10,
+      "type": "map-heatmap",
+      "label": "热力地图",
+      "category": "map",
+      "hidden": false,
+      "defaultSize": {
+        "w": 10,
+        "h": 8
+      },
+      "configKeys": [
+        "baseMapUrl",
+        "heatmapRadius",
+        "heatmapIntensity",
+        "heatmapOpacity"
+      ]
+    },
+    {
+      "typeNo": 11,
+      "type": "video",
+      "label": "视频",
+      "category": "media",
+      "hidden": false,
+      "defaultSize": {
+        "w": 5,
+        "h": 4
+      },
+      "configKeys": [
+        "source",
+        "autoplay",
+        "muted",
+        "controls"
+      ]
+    },
+    {
+      "typeNo": 12,
+      "type": "device",
+      "label": "设备卡片",
+      "category": "data",
+      "hidden": false,
+      "defaultSize": {
+        "w": 4,
+        "h": 3
+      },
+      "configKeys": [
+        "deviceId",
+        "title",
+        "showStatus",
+        "variant"
+      ]
+    },
+    {
+      "typeNo": 13,
+      "type": "value-card",
+      "label": "数值卡",
+      "category": "data",
+      "hidden": true,
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "configKeys": [
+        "title",
+        "unit",
+        "accent"
+      ]
+    },
+    {
+      "typeNo": 14,
+      "type": "status",
+      "label": "状态灯",
+      "category": "data",
+      "hidden": true,
+      "defaultSize": {
+        "w": 5,
+        "h": 3
+      },
+      "configKeys": [
+        "title",
+        "onValue"
+      ]
+    },
+    {
+      "typeNo": 15,
+      "type": "line",
+      "label": "趋势图",
+      "category": "data",
+      "hidden": true,
+      "defaultSize": {
+        "w": 8,
+        "h": 5
+      },
+      "configKeys": [
+        "title",
+        "unit",
+        "accent"
+      ]
+    },
+    {
+      "typeNo": 16,
+      "type": "echart-line",
+      "label": "折线图",
+      "category": "data",
+      "hidden": true,
+      "defaultSize": {
+        "w": 9,
+        "h": 5
+      },
+      "configKeys": [
+        "seriesName",
+        "accent",
+        "categories",
+        "values"
+      ]
+    },
+    {
+      "typeNo": 17,
+      "type": "echart-bar",
+      "label": "柱状图",
+      "category": "data",
+      "hidden": true,
+      "defaultSize": {
+        "w": 9,
+        "h": 5
+      },
+      "configKeys": [
+        "seriesName",
+        "accent",
+        "categories",
+        "values"
+      ]
+    },
+    {
+      "typeNo": 18,
+      "type": "echart-pie",
+      "label": "饼图",
+      "category": "data",
+      "hidden": true,
+      "defaultSize": {
+        "w": 7,
+        "h": 5
+      },
+      "configKeys": [
+        "data"
+      ]
+    },
+    {
+      "typeNo": 19,
+      "type": "echart-gauge",
+      "label": "仪表盘",
+      "category": "data",
+      "hidden": true,
+      "defaultSize": {
+        "w": 6,
+        "h": 5
+      },
+      "configKeys": [
+        "label",
+        "value",
+        "max",
+        "accent"
+      ]
+    },
+    {
+      "typeNo": 20,
+      "type": "space-map",
+      "label": "空间底图",
+      "category": "basic",
+      "hidden": true,
+      "defaultSize": {
+        "w": 12,
+        "h": 8
+      },
+      "configKeys": [
+        "title",
+        "theme",
+        "grid",
+        "showGrid",
+        "showHeat",
+        "points",
+        "zones",
+        "lines"
+      ]
+    }
+  ],
+  "categories": {
+    "basic": "基础组件",
+    "chart": "图表组件",
+    "map": "地图组件",
+    "media": "媒体组件",
+    "custom": "自定义组件",
+    "data": "数据组件"
+  },
+  "truthSources": [
+    {
+      "path": "scenes 表 / scene_* / scene_patch",
+      "role": "设计器场景真源：组件/视图/图层/事件/绑定/数据源列全在这里。"
+    },
+    {
+      "path": "gateway/screens/<id>.json / screen_*",
+      "role": "运行画面文件真源与发布包；profile 文件驱动，桌面壳只编译一次。"
+    },
+    {
+      "path": "screen_scenes 表 / studio_*",
+      "role": "文件库镜像副本；冷启动可读，但不是设计器主写面。"
+    },
+    {
+      "path": "component_plugins / component_categories 表",
+      "role": "组件中心插件与分类真源；IPC 与 Agent API 共用仓储。"
+    },
+    {
+      "path": "map_libraries / map_library_groups 表",
+      "role": "图库与分组真源；IPC 与 Agent API 共用仓储。"
+    },
+    {
+      "path": "SCREEN_COMPONENT_CATALOG",
+      "role": "内置组件目录（20 项，含 hidden 读档兼容项），设计器组件中心选型真源。"
+    }
+  ]
+}

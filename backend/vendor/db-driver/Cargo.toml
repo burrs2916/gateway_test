@@ -1,0 +1,48 @@
+[package]
+name = "db-driver"
+version = "0.1.0"
+edition = "2021"
+description = "数据库连接与 SQL 执行的共享驱动：主应用命令面与 flow-engine 执行体同核共用，按 Cargo feature 分档"
+
+[features]
+# 默认只带本地文件库，保证离线可编译、可测试。
+default = ["sqlite"]
+# 本地文件库（网关现场常用，也是集成验证的落点）。
+sqlite = ["dep:rusqlite"]
+# 关系库协议族。
+postgres = ["dep:sqlx-core", "dep:sqlx-postgres", "dep:chrono", "dep:uuid"]
+mysql = ["dep:sqlx-core", "dep:sqlx-mysql", "dep:chrono", "dep:uuid"]
+# HTTP 协议族：GreptimeDB HTTP SQL/PromQL、ClickHouse、InfluxDB 健康检查，
+# 以及时序库的写入（InfluxDB / GreptimeDB 行协议、ClickHouse HTTP 批量插入）。
+http-sql = ["dep:reqwest", "dep:urlencoding"]
+# 缓存通路：连通性检查 + 命令执行 + 发布 + 频道订阅。
+redis = ["dep:redis", "dep:futures-util"]
+# 文档库通路：连通性检查 + 文档写入 + 变更流订阅。
+mongodb = ["dep:mongodb", "dep:futures-util"]
+# 对象存储通路：S3 兼容端点（MinIO/OSS/COS 同一族）的 SigV4 签名上传。
+s3 = ["dep:reqwest", "dep:urlencoding", "dep:hmac", "dep:sha2", "dep:hex", "dep:chrono"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tracing = "0.1"
+tokio = { version = "1", features = ["rt", "time", "macros", "sync"] }
+
+rusqlite = { version = "0.37", features = ["bundled"], optional = true }
+# 直接依赖驱动 crate 而非伞形 sqlx：伞形包会把 sqlx-sqlite（libsqlite3-sys 0.30）带进依赖锁，
+# 与主应用已用的 rusqlite 0.37（libsqlite3-sys 0.35）在 sqlite3 链接名上冲突。
+sqlx-core = { version = "0.8", default-features = false, features = ["_rt-tokio", "_tls-rustls-ring-webpki", "json"], optional = true }
+sqlx-postgres = { version = "0.8", default-features = false, features = ["chrono", "json", "uuid"], optional = true }
+sqlx-mysql = { version = "0.8", default-features = false, features = ["chrono", "json", "uuid"], optional = true }
+chrono = { version = "0.4", optional = true }
+uuid = { version = "1", optional = true }
+reqwest = { version = "0.12", features = ["json"], optional = true }
+urlencoding = { version = "2", optional = true }
+redis = { version = "0.27", features = ["tokio-comp"], optional = true }
+futures-util = { version = "0.3", optional = true }
+mongodb = { version = "3", optional = true }
+# S3 SigV4 签名：只用纯 Rust 的 HMAC-SHA256，不引原生 TLS/签名库。
+hmac = { version = "0.12", optional = true }
+sha2 = { version = "0.10", optional = true }
+hex = { version = "0.4", optional = true }
