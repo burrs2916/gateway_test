@@ -6,7 +6,7 @@ schema = "idaq.gateway/v0"
 name = "测试网关"
 identifier = "com.idaq.gateway_test"
 project_name = "gateway-test"
-version = "0.1.0"
+version = "1.0.0"
 
 # 用于测试
 
