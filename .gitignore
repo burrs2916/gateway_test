@@ -15,3 +15,6 @@ node_modules/
 *.local
 .env
 .env.local
+
+# 从 GitHub Actions 拉回的产物（体积大、可重新拉取）
+releases/
