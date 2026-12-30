@@ -2,7 +2,7 @@
 //!
 //! 属性全量对齐 Node-RED 21-debug.js（用户「只能多不能少」）：
 //! - `name`          节点显示名（引擎捕获用）
-//! - `active`        bool 开关（按钮 toggle）；false → 不产出
+//! - `active`        bool 开关（按钮 toggle）；false → 不写调试侧栏（console/tostatus 照常，Node-RED 同款）
 //! - `tosidebar`     bool 是否写调试侧栏捕获通道
 //! - `console`       bool 是否输出到运行时日志
 //! - `tostatus`      bool 是否写节点状态点
@@ -96,7 +96,10 @@ pub fn prepare_debug(config: &Value, msg: &Value, flow_id: &str) -> FlowResult<(
     };
 
     // ── 输出去向（Node-RED tosidebar / console / tostatus + statusType/statusVal）──
-    let to_sidebar = bool_of(config, "tosidebar", true);
+    // Node-RED 21-debug.js：`active` 只关「调试侧栏输出」（active && tosidebar 才 sendDebug），
+    // console 日志与 tostatus 状态点不受影响。
+    let active = bool_of(config, "active", true);
+    let to_sidebar = active && bool_of(config, "tosidebar", true);
     let console = bool_of(config, "console", false);
     let tostatus = bool_of(config, "tostatus", false);
     let status = if tostatus {
@@ -214,10 +217,6 @@ impl NodeExecutor for DebugExec {
     }
 
     fn transform(&self, node: &RuntimeNode, payload: Value) -> FlowResult<TransformOut> {
-        let active = bool_of(&Value::Object(node.config.clone()), "active", true);
-        if !active {
-            return Ok(TransformOut::Drop("debug 已停用（active=false）".into()));
-        }
         let config = Value::Object(node.config.clone());
         let flow_id = node.config.get("__flow_id__").and_then(|v| v.as_str()).unwrap_or("default");
         let (value, property, meta) = prepare_debug(&config, &payload, flow_id)?;
@@ -257,12 +256,23 @@ mod tests {
     }
 
     #[test]
-    fn toggle_off_drops_debug_message() {
-        let n = node(cfg(vec![("active", json!(false))]));
-        assert_eq!(
-            out(&n, json!({"v": 1})),
-            TransformOut::Drop("debug 已停用（active=false）".into())
-        );
+    fn toggle_off_stops_sidebar_but_keeps_console_and_status() {
+        // Node-RED：active=false 只停侧栏输出；console 日志、tostatus 状态点照常。
+        let n = node(cfg(vec![
+            ("active", json!(false)),
+            ("console", json!(true)),
+            ("tostatus", json!(true)),
+            ("statusType", json!("auto")),
+        ]));
+        match out(&n, json!({"payload": 5})) {
+            TransformOut::Debug { value, meta, .. } => {
+                assert_eq!(value, json!(5));
+                assert!(!meta.to_sidebar, "active=false 不应写调试侧栏");
+                assert!(meta.console, "active 不影响 console 日志");
+                assert!(meta.status.is_some(), "active 不影响 tostatus 状态点");
+            }
+            other => panic!("unexpected {other:?}"),
+        }
     }
 
     #[test]

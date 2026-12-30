@@ -345,6 +345,7 @@ mod tests {
 
     #[test]
     fn writes_flow_and_global_context() {
+        let _guard = crate::context::test_guard();
         crate::context::context().clear();
         let rules = json!([
             {"p": "global.device.id", "t": "set", "to": "GW-7"},

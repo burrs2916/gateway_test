@@ -258,6 +258,7 @@ fn spawn_node(
     node.config.insert("__flow_id__".into(), serde_json::json!(flow_id));
     let id = node.id.clone();
     let io_period = executor.as_ref().and_then(|e| e.io_period_ms(&node));
+    let once_delay = executor.as_ref().and_then(|e| e.once_delay_ms(&node));
     let initial_delay = executor
         .as_ref()
         .map(|e| e.initial_delay_ms(&node))
@@ -265,14 +266,46 @@ fn spawn_node(
     let handle = tokio::spawn(async move {
         let mut rx = rx;
         let mut backoff_failures: u32 = 0;
-        // 首次 poll 延时（inject once/onceDelay 语义；缺省立即）
+        // inject once：部署后 onceDelay 先触发一次（Node-RED setTimeout → 发一次 → repeaterSetup）。
+        // 与 repeat/crontab 独立：没有周期配置时也会发这一次。
+        let mut once_pending = once_delay.is_some();
+        let mut once_at = tokio::time::Instant::now()
+            + Duration::from_millis(once_delay.unwrap_or(0));
+        // 首次 poll 延时（缺省立即）；有 once 待触发时先等 once，由它把轮询接上。
+        let mut polling = once_delay.is_none() && io_period.is_some();
         let mut next_poll =
             tokio::time::Instant::now() + Duration::from_millis(initial_delay);
         loop {
             tokio::select! {
                 _ = shutdown.recv() => break,
+                // 一次性触发（inject once）：独立于周期轮询；失败如实标红并进 catch。
+                _ = tokio::time::sleep_until(once_at), if once_pending => {
+                    once_pending = false;
+                    let exec = executor.as_ref().expect("once implies executor");
+                    match exec.fire_once(&node).await {
+                        Ok(payload) => {
+                            if payload.is_null() {
+                                tracing::trace!(node = %node.id, "flow once empty");
+                            } else {
+                                let msg_id = next_msg_id();
+                                set_node_status(&ctx, &node.id, "green", "触发一次".into()).await;
+                                route_payload(&node, &ctx, &msg_id, TransformOut::Value(payload)).await;
+                            }
+                        }
+                        Err(err) => {
+                            tracing::warn!(node = %node.id, error = %err, "flow once trigger failed");
+                            set_node_status(&ctx, &node.id, "red", err.to_string()).await;
+                            route_error(&node, &ctx, &next_msg_id(), &err).await;
+                        }
+                    }
+                    // repeaterSetup：once 发完之后才按 repeat/crontab 起周期轮询。
+                    if let Some(base) = io_period {
+                        polling = true;
+                        next_poll = tokio::time::Instant::now() + Duration::from_millis(base);
+                    }
+                }
                 // IO 型源节点：自持轮询（失败指数退避，不崩链路）。
-                _ = tokio::time::sleep_until(next_poll), if io_period.is_some() => {
+                _ = tokio::time::sleep_until(next_poll), if polling => {
                     let exec = executor.as_ref().expect("io period implies executor");
                     let base = io_period.expect("checked above");
                     match exec.poll(&node).await {
@@ -902,10 +935,76 @@ mod tests {
         let mut engine = FlowEngine::start(graph(json!([["dbg"]]))).await.unwrap();
         let id = engine.emit_with_msg_id("in", json!({"temperature": 7})).await.unwrap();
         assert!(!id.is_empty(), "返回的 msg_id 不能为空");
-        let (_, routed) = engine.debug_since(0).await;
-        let hit = routed.iter().find(|r| r.msg_id == id);
-        assert!(hit.is_some(), "路由日志里必须能用同一 msg_id 认领到回包");
-        assert_eq!(hit.unwrap().payload, json!({"temperature": 7}));
+        // 路由由节点任务异步完成：轮询等待（旧写法 emit 后立刻回读，必然读到空日志）。
+        let mut hit = None;
+        for _ in 0..100 {
+            let (_, routed) = engine.debug_since(0).await;
+            hit = routed.into_iter().find(|r| r.msg_id == id);
+            if hit.is_some() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        let hit = hit.expect("路由日志里必须能用同一 msg_id 认领到回包");
+        assert_eq!(hit.payload, json!({"temperature": 7}));
+        engine.stop().await.unwrap();
+    }
+
+    /// inject `once` 独立语义（Node-RED 20-inject.js）：没有 repeat/crontab 也要在
+    /// onceDelay 后发一次；旧实现只在有 io_period 时才轮询，once 永远不触发。
+    #[tokio::test]
+    async fn inject_once_fires_without_repeat() {
+        let raw: Vec<_> = [
+            json!({"id":"v1","type":"tab"}),
+            json!({
+                "id":"in","type":"idaq-inject","z":"v1","x":0,"y":0,
+                "once":true,"onceDelay":0.05,
+                "props":[{"p":"payload","v":"boot","vt":"str"}],
+                "wires":[["dbg"]]
+            }),
+            json!({"id":"dbg","type":"idaq-debug","z":"v1","x":100,"y":0,"wires":[[]]}),
+        ]
+        .iter()
+        .map(|v| v.as_object().cloned().unwrap())
+        .collect();
+        let parsed = parse_flow_config(&raw, None);
+        let g = build_graph(&parsed, "v1").unwrap();
+        let mut engine = FlowEngine::start(g).await.unwrap();
+        let mut debug = engine.subscribe_debug();
+        let routed = tokio::time::timeout(Duration::from_secs(2), debug.recv())
+            .await
+            .expect("once 应独立触发（无 repeat/crontab）")
+            .expect("debug channel closed");
+        assert_eq!(routed.from, "in");
+        assert_eq!(routed.to, "dbg");
+        assert_eq!(routed.payload, json!({"payload": "boot"}));
+        engine.stop().await.unwrap();
+    }
+
+    /// debug `active=false`（Node-RED 21-debug.js）：只停侧栏捕获，tostatus 状态点照常。
+    #[tokio::test]
+    async fn debug_active_false_keeps_status_but_stops_sidebar() {
+        let cfg = json!({
+            "active": false,
+            "tostatus": true,
+            "statusType": "msg",
+            "statusVal": "payload"
+        });
+        let mut engine = FlowEngine::start(graph_debug_with(cfg)).await.unwrap();
+        let mut capture = engine.subscribe_debug_capture();
+        engine.emit("dbg", json!({"payload": 5})).await.unwrap();
+        let mut ok = false;
+        for _ in 0..20 {
+            let snap = engine.node_status_snapshot().await;
+            if snap.iter().any(|s| s.node_id == "dbg" && s.text == "5") {
+                ok = true;
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        assert!(ok, "active=false 时 tostatus 状态点仍应写入");
+        assert!(capture.try_recv().is_err(), "active=false 不应写调试侧栏捕获通道");
+        engine.stop().await.unwrap();
     }
 
     #[tokio::test]

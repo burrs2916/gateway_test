@@ -1,0 +1,834 @@
+[
+  {
+    "id": "n_my8gxn41_h2t5q",
+    "type": "comment",
+    "z": "view-1798534382069-uscf5u",
+    "x": 120,
+    "y": 40,
+    "name": "测试说明",
+    "info": "点击每个 inject 左侧的圆形按钮注入消息，右侧 debug 面板查看结果。\n涵盖字符串/数字/布尔/对象/Buffer/时间戳/JSONata/环境变量/一次注入多个 msg 属性。",
+    "wires": []
+  },
+  {
+    "id": "n_my8gxn5y_mp5ok",
+    "type": "idaq-inject",
+    "z": "view-1798534382069-uscf5u",
+    "x": 120,
+    "y": 100,
+    "name": "1-string",
+    "props": [
+      {
+        "p": "payload",
+        "v": "Hello Node-RED",
+        "vt": "str"
+      },
+      {
+        "p": "topic",
+        "v": "demo/str",
+        "vt": "str"
+      }
+    ],
+    "payload": "Hello Node-RED",
+    "topic": "demo/str",
+    "repeat": 1,
+    "once": true,
+    "onceDelay": 3,
+    "crontab": "",
+    "wires": [
+      [
+        "n_my8gxn6g_p4sxf"
+      ]
+    ]
+  },
+  {
+    "id": "n_my8gxn6g_p4sxf",
+    "type": "idaq-debug",
+    "z": "view-1798534382069-uscf5u",
+    "x": 400,
+    "y": 100,
+    "name": "结果-1-string",
+    "targetType": "full",
+    "complete": "true",
+    "expression": "",
+    "tosidebar": true,
+    "console": true,
+    "tostatus": false,
+    "statusType": "auto",
+    "statusVal": "",
+    "active": true,
+    "wires": []
+  },
+  {
+    "id": "n_my8gxn71_qd2zb",
+    "type": "idaq-inject",
+    "z": "view-1798534382069-uscf5u",
+    "x": 120,
+    "y": 180,
+    "name": "2-number",
+    "props": [
+      {
+        "p": "payload",
+        "v": "42",
+        "vt": "num"
+      },
+      {
+        "p": "topic",
+        "v": "demo/num",
+        "vt": "str"
+      }
+    ],
+    "payload": "",
+    "topic": "",
+    "repeat": 0,
+    "once": false,
+    "onceDelay": 0.1,
+    "crontab": "",
+    "wires": [
+      [
+        "n_my8gxn7j_8hq99"
+      ]
+    ]
+  },
+  {
+    "id": "n_my8gxn7j_8hq99",
+    "type": "idaq-debug",
+    "z": "view-1798534382069-uscf5u",
+    "x": 400,
+    "y": 180,
+    "name": "结果-2-number",
+    "targetType": "msg",
+    "complete": "true",
+    "expression": "",
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "statusType": "auto",
+    "statusVal": "",
+    "active": true,
+    "wires": []
+  },
+  {
+    "id": "n_my8gxn89_d010k",
+    "type": "idaq-inject",
+    "z": "view-1798534382069-uscf5u",
+    "x": 120,
+    "y": 260,
+    "name": "3-boolean",
+    "props": [
+      {
+        "p": "payload",
+        "v": "true",
+        "vt": "bool"
+      },
+      {
+        "p": "topic",
+        "v": "demo/bool",
+        "vt": "str"
+      }
+    ],
+    "payload": "",
+    "topic": "",
+    "repeat": 0,
+    "once": false,
+    "onceDelay": 0.1,
+    "crontab": "",
+    "wires": [
+      [
+        "n_my8gxn8r_hbbvk"
+      ]
+    ]
+  },
+  {
+    "id": "n_my8gxn8r_hbbvk",
+    "type": "idaq-debug",
+    "z": "view-1798534382069-uscf5u",
+    "x": 400,
+    "y": 260,
+    "name": "结果-3-boolean",
+    "targetType": "msg",
+    "complete": "true",
+    "expression": "",
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "statusType": "auto",
+    "statusVal": "",
+    "active": true,
+    "wires": []
+  },
+  {
+    "id": "n_my8gxn9d_ulfpt",
+    "type": "idaq-inject",
+    "z": "view-1798534382069-uscf5u",
+    "x": 120,
+    "y": 340,
+    "name": "4-object",
+    "props": [
+      {
+        "p": "payload",
+        "v": "{\"device\": \"sensor-01\", \"temp\": 26.5, \"online\": true}",
+        "vt": "json"
+      },
+      {
+        "p": "topic",
+        "v": "demo/object",
+        "vt": "str"
+      }
+    ],
+    "payload": "",
+    "topic": "",
+    "repeat": 0,
+    "once": false,
+    "onceDelay": 0.1,
+    "crontab": "",
+    "wires": [
+      [
+        "n_my8gxn9w_lvqvg"
+      ]
+    ]
+  },
+  {
+    "id": "n_my8gxn9w_lvqvg",
+    "type": "idaq-debug",
+    "z": "view-1798534382069-uscf5u",
+    "x": 400,
+    "y": 340,
+    "name": "结果-4-object",
+    "targetType": "msg",
+    "complete": "true",
+    "expression": "",
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "statusType": "auto",
+    "statusVal": "",
+    "active": true,
+    "wires": []
+  },
+  {
+    "id": "n_my8gxnaq_peukx",
+    "type": "idaq-inject",
+    "z": "view-1798534382069-uscf5u",
+    "x": 120,
+    "y": 420,
+    "name": "5-buffer",
+    "props": [
+      {
+        "p": "payload",
+        "v": "Hello-Buffer",
+        "vt": "bin"
+      },
+      {
+        "p": "topic",
+        "v": "demo/buffer",
+        "vt": "str"
+      }
+    ],
+    "payload": "",
+    "topic": "",
+    "repeat": 0,
+    "once": false,
+    "onceDelay": 0.1,
+    "crontab": "",
+    "wires": [
+      [
+        "n_my8gxnb9_a1tov"
+      ]
+    ]
+  },
+  {
+    "id": "n_my8gxnb9_a1tov",
+    "type": "idaq-debug",
+    "z": "view-1798534382069-uscf5u",
+    "x": 400,
+    "y": 420,
+    "name": "结果-5-buffer",
+    "targetType": "msg",
+    "complete": "true",
+    "expression": "",
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "statusType": "auto",
+    "statusVal": "",
+    "active": true,
+    "wires": []
+  },
+  {
+    "id": "n_my8gxnbt_5su8i",
+    "type": "idaq-inject",
+    "z": "view-1798534382069-uscf5u",
+    "x": 120,
+    "y": 500,
+    "name": "6-timestamp",
+    "props": [
+      {
+        "p": "payload",
+        "v": "",
+        "vt": "date"
+      },
+      {
+        "p": "topic",
+        "v": "demo/timestamp",
+        "vt": "str"
+      }
+    ],
+    "payload": "",
+    "topic": "",
+    "repeat": 0,
+    "once": false,
+    "onceDelay": 0.1,
+    "crontab": "",
+    "wires": [
+      [
+        "n_my8gxnc9_wyuw0"
+      ]
+    ]
+  },
+  {
+    "id": "n_my8gxnc9_wyuw0",
+    "type": "idaq-debug",
+    "z": "view-1798534382069-uscf5u",
+    "x": 400,
+    "y": 500,
+    "name": "结果-6-timestamp",
+    "targetType": "msg",
+    "complete": "true",
+    "expression": "",
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "statusType": "auto",
+    "statusVal": "",
+    "active": true,
+    "wires": []
+  },
+  {
+    "id": "n_my8gxncx_xxexg",
+    "type": "idaq-inject",
+    "z": "view-1798534382069-uscf5u",
+    "x": 120,
+    "y": 580,
+    "name": "7-jsonata",
+    "props": [
+      {
+        "p": "payload",
+        "v": "$millis()",
+        "vt": "jsonata"
+      },
+      {
+        "p": "topic",
+        "v": "demo/jsonata",
+        "vt": "str"
+      }
+    ],
+    "payload": "",
+    "topic": "",
+    "repeat": 0,
+    "once": false,
+    "onceDelay": 0.1,
+    "crontab": "",
+    "wires": [
+      [
+        "n_my8gxndd_nzmts"
+      ]
+    ]
+  },
+  {
+    "id": "n_my8gxndd_nzmts",
+    "type": "idaq-debug",
+    "z": "view-1798534382069-uscf5u",
+    "x": 400,
+    "y": 580,
+    "name": "结果-7-jsonata",
+    "targetType": "msg",
+    "complete": "true",
+    "expression": "",
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "statusType": "auto",
+    "statusVal": "",
+    "active": true,
+    "wires": []
+  },
+  {
+    "id": "n_my8gxndu_oru10",
+    "type": "idaq-inject",
+    "z": "view-1798534382069-uscf5u",
+    "x": 120,
+    "y": 660,
+    "name": "8-env",
+    "props": [
+      {
+        "p": "payload",
+        "v": "HOME",
+        "vt": "env"
+      },
+      {
+        "p": "topic",
+        "v": "demo/env",
+        "vt": "str"
+      }
+    ],
+    "payload": "",
+    "topic": "",
+    "repeat": 0,
+    "once": false,
+    "onceDelay": 0.1,
+    "crontab": "",
+    "wires": [
+      [
+        "n_my8gxnea_dk8pg"
+      ]
+    ]
+  },
+  {
+    "id": "n_my8gxnea_dk8pg",
+    "type": "idaq-debug",
+    "z": "view-1798534382069-uscf5u",
+    "x": 400,
+    "y": 660,
+    "name": "结果-8-env",
+    "targetType": "msg",
+    "complete": "true",
+    "expression": "",
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "statusType": "auto",
+    "statusVal": "",
+    "active": true,
+    "wires": []
+  },
+  {
+    "id": "n_my8gxnf2_ioxan",
+    "type": "idaq-inject",
+    "z": "view-1798534382069-uscf5u",
+    "x": 120,
+    "y": 740,
+    "name": "9-multi-props",
+    "props": [
+      {
+        "p": "payload",
+        "v": "多属性注入",
+        "vt": "str"
+      },
+      {
+        "p": "topic",
+        "v": "demo/multi",
+        "vt": "str"
+      },
+      {
+        "p": "device.id",
+        "v": "sensor-09",
+        "vt": "str"
+      },
+      {
+        "p": "count",
+        "v": "7",
+        "vt": "num"
+      }
+    ],
+    "payload": "",
+    "topic": "",
+    "repeat": 0,
+    "once": false,
+    "onceDelay": 0.1,
+    "crontab": "",
+    "wires": [
+      [
+        "n_my8gxnfi_jdiud"
+      ]
+    ]
+  },
+  {
+    "id": "n_my8gxnfi_jdiud",
+    "type": "idaq-debug",
+    "z": "view-1798534382069-uscf5u",
+    "x": 400,
+    "y": 740,
+    "name": "结果-9-multi-props",
+    "targetType": "msg",
+    "complete": "true",
+    "expression": "",
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "statusType": "auto",
+    "statusVal": "",
+    "active": true,
+    "wires": []
+  },
+  {
+    "id": "n_my8gxnfz_2zjf8",
+    "type": "comment",
+    "z": "view-1798534382229-cg1g76",
+    "x": 120,
+    "y": 40,
+    "name": "测试说明",
+    "info": "部署后自动运行，无需点击。\n注意：这 3 个 inject 会持续输出，测试完可在编辑器里禁用本流程（流程属性里取消勾选 Enabled）。",
+    "wires": []
+  },
+  {
+    "id": "n_my8gxngf_ifoyp",
+    "type": "idaq-inject",
+    "z": "view-1798534382229-cg1g76",
+    "x": 120,
+    "y": 100,
+    "name": "间隔 3 秒",
+    "props": [
+      {
+        "p": "payload",
+        "v": "tick@3s",
+        "vt": "str"
+      },
+      {
+        "p": "topic",
+        "v": "timer/interval",
+        "vt": "str"
+      }
+    ],
+    "payload": "",
+    "topic": "",
+    "repeat": 3,
+    "once": false,
+    "onceDelay": 0.1,
+    "crontab": "",
+    "wires": [
+      [
+        "n_my8gxnh1_9d3ba"
+      ]
+    ]
+  },
+  {
+    "id": "n_my8gxnh1_9d3ba",
+    "type": "idaq-debug",
+    "z": "view-1798534382229-cg1g76",
+    "x": 400,
+    "y": 100,
+    "name": "定时结果-间隔 3 秒",
+    "targetType": "msg",
+    "complete": "true",
+    "expression": "",
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "statusType": "auto",
+    "statusVal": "",
+    "active": true,
+    "wires": []
+  },
+  {
+    "id": "n_my8gxnhg_g4pf3",
+    "type": "idaq-inject",
+    "z": "view-1798534382229-cg1g76",
+    "x": 120,
+    "y": 180,
+    "name": "Cron 每 5 秒",
+    "props": [
+      {
+        "p": "payload",
+        "v": "cron tick",
+        "vt": "str"
+      },
+      {
+        "p": "topic",
+        "v": "timer/cron",
+        "vt": "str"
+      }
+    ],
+    "payload": "",
+    "topic": "",
+    "repeat": 0,
+    "once": false,
+    "onceDelay": 0.1,
+    "crontab": "*/5 * * * * *",
+    "wires": [
+      [
+        "n_my8gxnhz_i13s9"
+      ]
+    ]
+  },
+  {
+    "id": "n_my8gxnhz_i13s9",
+    "type": "idaq-debug",
+    "z": "view-1798534382229-cg1g76",
+    "x": 400,
+    "y": 180,
+    "name": "定时结果-Cron 每 5 秒",
+    "targetType": "msg",
+    "complete": "true",
+    "expression": "",
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "statusType": "auto",
+    "statusVal": "",
+    "active": true,
+    "wires": []
+  },
+  {
+    "id": "n_my8gxnif_r2c4e",
+    "type": "idaq-inject",
+    "z": "view-1798534382229-cg1g76",
+    "x": 120,
+    "y": 260,
+    "name": "启动后 2 秒一次",
+    "props": [
+      {
+        "p": "payload",
+        "v": "boot-once",
+        "vt": "str"
+      },
+      {
+        "p": "topic",
+        "v": "timer/once",
+        "vt": "str"
+      }
+    ],
+    "payload": "",
+    "topic": "",
+    "repeat": 0,
+    "once": true,
+    "onceDelay": 2,
+    "crontab": "",
+    "wires": [
+      [
+        "n_my8gxnj0_222ku"
+      ]
+    ]
+  },
+  {
+    "id": "n_my8gxnj0_222ku",
+    "type": "idaq-debug",
+    "z": "view-1798534382229-cg1g76",
+    "x": 400,
+    "y": 260,
+    "name": "定时结果-启动后 2 秒一次",
+    "targetType": "msg",
+    "complete": "true",
+    "expression": "",
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "statusType": "auto",
+    "statusVal": "",
+    "active": true,
+    "wires": []
+  },
+  {
+    "id": "n_my8gxnjf_avj64",
+    "type": "comment",
+    "z": "view-1798534382348-tqyxw4",
+    "x": 120,
+    "y": 40,
+    "name": "测试说明",
+    "info": "点击左边两个 inject，function 节点会调用 node.status() 设置绿色/红色状态。\nStatus 节点没有输入口，它监听其他节点的状态变化并输出 msg.status（text/fill/shape/source）。\n上面那个 Status 只监听两个 function；下面那个 scope=全部，会捕获本流程所有节点的状态。",
+    "wires": []
+  },
+  {
+    "id": "n_my8gxnjv_3o8v1",
+    "type": "idaq-inject",
+    "z": "view-1798534382348-tqyxw4",
+    "x": 120,
+    "y": 100,
+    "name": "点击-正常",
+    "props": [
+      {
+        "p": "payload",
+        "v": "hello",
+        "vt": "str"
+      },
+      {
+        "p": "topic",
+        "v": "status/ok",
+        "vt": "str"
+      }
+    ],
+    "payload": "",
+    "topic": "",
+    "repeat": 0,
+    "once": false,
+    "onceDelay": 0.1,
+    "crontab": "",
+    "wires": [
+      [
+        "n_my8gxnka_pv9yg"
+      ]
+    ]
+  },
+  {
+    "id": "n_my8gxnka_pv9yg",
+    "type": "function",
+    "z": "view-1798534382348-tqyxw4",
+    "x": 400,
+    "y": 100,
+    "name": "设置绿色状态",
+    "func": "node.status({fill:'green',shape:'dot',text:'正常处理 '+new Date().toLocaleTimeString()});\nmsg.payload = '处理完成: ' + msg.payload;\nreturn msg;",
+    "wires": [
+      [
+        "n_my8gxnkz_cd1cw"
+      ]
+    ]
+  },
+  {
+    "id": "n_my8gxnkz_cd1cw",
+    "type": "idaq-debug",
+    "z": "view-1798534382348-tqyxw4",
+    "x": 680,
+    "y": 100,
+    "name": "业务输出-正常",
+    "targetType": "msg",
+    "complete": "true",
+    "expression": "",
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "statusType": "auto",
+    "statusVal": "",
+    "active": true,
+    "wires": []
+  },
+  {
+    "id": "n_my8gxnle_i267m",
+    "type": "idaq-inject",
+    "z": "view-1798534382348-tqyxw4",
+    "x": 120,
+    "y": 180,
+    "name": "点击-错误",
+    "props": [
+      {
+        "p": "payload",
+        "v": "oops",
+        "vt": "str"
+      },
+      {
+        "p": "topic",
+        "v": "status/error",
+        "vt": "str"
+      }
+    ],
+    "payload": "",
+    "topic": "",
+    "repeat": 0,
+    "once": false,
+    "onceDelay": 0.1,
+    "crontab": "",
+    "wires": [
+      [
+        "n_my8gxnlw_beexr"
+      ]
+    ]
+  },
+  {
+    "id": "n_my8gxnlw_beexr",
+    "type": "function",
+    "z": "view-1798534382348-tqyxw4",
+    "x": 400,
+    "y": 180,
+    "name": "设置红色状态",
+    "func": "node.status({fill:'red',shape:'ring',text:'模拟错误 '+new Date().toLocaleTimeString()});\nmsg.error = '这是一条模拟错误消息';\nmsg.payload = '模拟错误: ' + msg.payload;\nreturn msg;",
+    "wires": [
+      [
+        "n_my8gxnmc_jyelz"
+      ]
+    ]
+  },
+  {
+    "id": "n_my8gxnmc_jyelz",
+    "type": "idaq-debug",
+    "z": "view-1798534382348-tqyxw4",
+    "x": 680,
+    "y": 180,
+    "name": "业务输出-错误",
+    "targetType": "msg",
+    "complete": "true",
+    "expression": "",
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "statusType": "auto",
+    "statusVal": "",
+    "active": true,
+    "wires": []
+  },
+  {
+    "id": "n_my8gxnmx_foff2",
+    "type": "function",
+    "z": "view-1798534382348-tqyxw4",
+    "x": 400,
+    "y": 260,
+    "name": "格式化状态消息",
+    "func": "const s = msg.status || {};\nconst src = s.source || {};\nmsg.payload = '来源=' + (src.name || src.type || src.id) + ' | 类型=' + (src.type || '-') + ' | 内容=' + (s.text || '(空)') + ' | 颜色=' + (s.fill || '-') + ' | 形状=' + (s.shape || '-');\nreturn msg;",
+    "wires": [
+      [
+        "n_my8gxnnc_fprux"
+      ]
+    ]
+  },
+  {
+    "id": "n_my8gxnnc_fprux",
+    "type": "idaq-debug",
+    "z": "view-1798534382348-tqyxw4",
+    "x": 680,
+    "y": 260,
+    "name": "状态消息（已格式化）",
+    "targetType": "msg",
+    "complete": "true",
+    "expression": "",
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "statusType": "auto",
+    "statusVal": "",
+    "active": true,
+    "wires": []
+  },
+  {
+    "id": "n_my8gxnnt_so7uf",
+    "type": "idaq-debug",
+    "z": "view-1798534382348-tqyxw4",
+    "x": 400,
+    "y": 340,
+    "name": "全部状态（原始 msg）",
+    "targetType": "msg",
+    "complete": "true",
+    "expression": "",
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "statusType": "auto",
+    "statusVal": "",
+    "active": true,
+    "wires": []
+  },
+  {
+    "id": "n_my8gxno8_zu9ew",
+    "type": "status",
+    "z": "view-1798534382348-tqyxw4",
+    "x": 120,
+    "y": 260,
+    "name": "监听两个 function",
+    "scope": "[\"n_my8gxnka_pv9yg\", \"n_my8gxnlw_beexr\"]",
+    "wires": [
+      [
+        "n_my8gxnmx_foff2"
+      ]
+    ]
+  },
+  {
+    "id": "n_my8gxnoy_5zdzg",
+    "type": "status",
+    "z": "view-1798534382348-tqyxw4",
+    "x": 120,
+    "y": 340,
+    "name": "监听全部节点 (scope=all)",
+    "scope": "[]",
+    "wires": [
+      [
+        "n_my8gxnnt_so7uf"
+      ]
+    ]
+  }
+]

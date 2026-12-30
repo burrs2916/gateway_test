@@ -1,6 +1,6 @@
 # 智能数采边缘网关 · 网关编辑全量能力说明书
 
-specVersion: 1.0.0 · digest: fnv1a-708dd900
+specVersion: 1.0.0 · digest: fnv1a-59100d31
 
 ## 数据模型与真源
 
@@ -383,9 +383,9 @@ specVersion: 1.0.0 · digest: fnv1a-708dd900
 - **gateway_runtime_start** [网关流程] — 启动编译出的独立网关守护进程（axum 服务，监听 127.0.0.1:8084）：进程由宿主持有 Child 句柄，宿主退出/点停时回收，重复启动幂等。与编译、debug 面板「独立进程」数据源构成编译→启动→调试闭环。binaryPath 省略时从当前场景绑定工程解析产物。host 编排，禁进 plan_apply。；sideEffect=write
 - **gateway_runtime_stop** [网关流程] — 停止独立网关守护进程：kill 并回收宿主持有的子进程句柄，未启动返回 false。与 gateway_runtime_start 成对，用户按钮，AI 不代点发布类动作时遵守。host 编排，禁进 plan_apply。；sideEffect=write
 - **gateway_runtime_status** [网关流程] — 查询独立网关守护进程子进程是否存活（try_wait，已退出顺手回收句柄）：这是进程级状态，不等于 8084 HTTP 控制面就绪；后者由调试面板在线点或 /health 探测判定。host 编排，禁进 plan_apply。；sideEffect=read
-- **github_config_read** [网关流程] — 读当前网关的 GitHub 发布配置（仓库 owner/repo、分支、Actions 开关、tag 发布开关）与双通道产物约定：测试版=push/PR 的 artifact（名带 TEST-<run号>），正式版=v* tag 的 Release（tag 名即版本），产物拉到工程根 releases/<通道>/<版本>/。第三方 AI 冷启动先调它，知道这个网关绑了哪个仓库、配置从哪读、产物怎么分。只读、不改任何东西。host 编排，禁进 plan_apply。；sideEffect=read
-- **github_artifacts_list** [网关流程] — 列出 GitHub Actions 双通道可拉取产物（只读元数据、不下载文件）：channel=test 列最近成功 push/PR run 的 artifact（名带 TEST-，下载需 token）；channel=release 列最近 Release 的 assets（公开库免 token）。按版本+平台分组回包，每个产物带 id/平台/大小/时间/来源，供 github_artifacts_pull 按版本或 id 拉取。token 由前端本机注入，第三方 AI 不接触。host 编排，禁进 plan_apply。；sideEffect=read
-- **github_artifacts_pull** [网关流程] — 把指定版本产物从 GitHub 拉到工程根 releases/<channel>/<version>/<platform>/ 集中管理：下载→解两层包（GitHub 把 tar.gz 又包成 zip）→写 manifest.json 去重（已拉过跳过）。ids 省略＝拉该版本全部平台产物。token 由前端从本机 localStorage 注入（第三方 AI 不传也不接触），测试版 artifact 要求本机有 token（GitHub 硬限制），正式版 Release 公开库可免。拉取是用户按钮动作，AI 不代点构建/发布类动作的红线不变；本动作只取回已编译产物，不触发编译。host 编排，禁进 plan_apply。；sideEffect=write
+- **github_config_read** [网关流程] — 读当前网关的 GitHub 发布配置（仓库 owner/repo、分支、Actions 开关、编译平台）与产物约定：单通道，push/PR 编译出的 artifact（名带 TEST-<run号>）拉到工程根 releases/<通道>/<版本>/。第三方 AI 冷启动先调它，知道这个网关绑了哪个仓库、配置从哪读、产物怎么分。只读、不改任何东西。host 编排，禁进 plan_apply。；sideEffect=read
+- **github_artifacts_list** [网关流程] — 列出 GitHub Actions 可拉取产物（只读元数据、不下载文件）：单通道，channel 固定 test，列最近成功 push/PR run 的 artifact（名带 TEST-，下载需 token），版本标签形如 TEST-<run号>。按版本+平台分组回包，每个产物带 id/平台/大小/时间/来源，供 github_artifacts_pull 按版本或 id 拉取。token 由前端本机注入，第三方 AI 不接触。host 编排，禁进 plan_apply。；sideEffect=read
+- **github_artifacts_pull** [网关流程] — 把指定版本产物从 GitHub 拉到工程根 releases/<channel>/<version>/<platform>/ 集中管理：下载→解两层包（GitHub 把 tar.gz 又包成 zip）→写 manifest.json 去重（已拉过跳过）。ids 省略＝拉该版本全部平台产物。token 由前端从本机 localStorage 注入（第三方 AI 不传也不接触），artifact 下载要求本机有 token（GitHub 硬限制）。拉取是用户按钮动作，AI 不代点构建/发布类动作的红线不变；本动作只取回已编译产物，不触发编译。host 编排，禁进 plan_apply。；sideEffect=write
 - **flow_probe** [网关流程] — 联通探针：向指定节点投一条测试消息并回读该节点进出样本（最近 20 条），用于验证采集→解析→显示链路是否真通。host 编排，禁进 plan_apply。；sideEffect=write
 - **flow_monitor** [网关流程] — 回读运行观测：默认只返回 to 命中当前视图 idaq-ui-* 显示节点的画面样本（画面按 wires 绑定）；source=capture 时回读 debug 节点捕获的调试消息（可按 nodeId 过滤），与调试面板同源。host 编排，禁进 plan_apply。；sideEffect=read
 - **flow_export** [网关流程] — 导出当前全部流程为网关工程落盘候选（gateway/flows.json，Flow JSON 与编辑器 store 同一份数据契约）。只算不写：真正落盘走发布链路统一冲突预检。前端同步只读，禁进 plan_apply。；sideEffect=read

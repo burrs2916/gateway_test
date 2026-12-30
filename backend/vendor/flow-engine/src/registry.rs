@@ -106,6 +106,19 @@ pub trait NodeExecutor: Send + Sync {
         0
     }
 
+    /// 一次性触发延时（Node-RED inject `once`：部署后延时这么久先发一次，之后才按
+    /// repeat/crontab 起周期轮询）。与 `io_period_ms` 独立可叠加：没有周期配置也照样发。
+    /// None = 无一次性触发。
+    fn once_delay_ms(&self, _node: &RuntimeNode) -> Option<u64> {
+        None
+    }
+
+    /// 一次性触发的消息（inject once 走与定时触发同一条 props 求值路径，
+    /// 不受 crontab 是否命中约束）。缺省委托 [`NodeExecutor::poll`]。
+    async fn fire_once(&self, node: &RuntimeNode) -> FlowResult<Value> {
+        self.poll(node).await
+    }
+
     /// IO 型源节点的一次读取（Modbus 轮询等）。失败如实上抛，engine 负责退避重试。
     async fn poll(&self, _node: &RuntimeNode) -> FlowResult<Value> {
         Err(FlowError::UnknownType("executor has no io poll".into()))

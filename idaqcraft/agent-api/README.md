@@ -14,15 +14,15 @@
 
 ## GitHub 配置与产物拉取（第三方 AI 如何做）
 
-本网关的 GitHub 配置与双通道产物已作为 Agent API 正式暴露。冷启动按顺序：
+本网关的 GitHub 配置与 CI 产物已作为 Agent API 正式暴露。冷启动按顺序：
 
-1. `github_config_read`（零入参）→ 当前网关绑的仓库 `repo`/`repoRef`、分支、Actions 开关、产物落地目录 `targetDir`，以及双通道说明。
-2. `github_artifacts_list { channel: "test" | "release" }` → 列可拉取产物（只列不下载），按版本分组带产物 `id`/平台/大小。`test`＝push/PR 的 artifact（名带 `TEST-`，需本机 token）；`release`＝`v*` tag 的 Release（公开库免 token）。
+1. `github_config_read`（零入参）→ 当前网关绑的仓库 `repo`/`repoRef`、分支、Actions 开关、产物落地目录 `targetDir`。
+2. `github_artifacts_list { channel: "test" }` → 列可拉取产物（只列不下载），按版本分组带产物 `id`/平台/大小。单通道：`test`＝push/PR 编译出的 artifact（名带 `TEST-`，需本机 token），版本标签形如 `TEST-<run号>`。
 3. `github_artifacts_pull { channel, version, ids? }` → 拉到工程根 `releases/<channel>/<version>/<platform>/`，写 `manifest.json` 去重；`ids` 省略＝该版本全部平台产物。
 
-**token 纪律**：三枚动作入参里没有 token，第三方 AI 不传也不接触；测试版下载所需 token 由前端从本机 localStorage 注入。报 401/403 时请在界面「代码工程 → GitHub 产物」面板填一次 PAT（只存本机）。这是取回已编译产物，不触发编译/发布/装机（红线不变）。
+**token 纪律**：三枚动作入参里没有 token，第三方 AI 不传也不接触；artifact 下载所需 token 由前端从本机 localStorage 注入。报 401/403 时请在界面「代码工程 → GitHub 产物」面板填一次 PAT（只存本机）。这是取回已编译产物，不触发编译/发布/装机（红线不变）。
 
-机器可读配置真相源是工程根 `gateway/github-config.json`；完整操作指南（含调用示例、双通道对照表、边界）是工程根 `GITHUB-AGENT.md`，随每个新建网关工程同轮落盘。**改配置请改 `github-config.json` 后重新发布，不要手改生成的 `build.yml`。**
+机器可读配置真相源是工程根 `gateway/github-config.json`；完整操作指南（含调用示例、产物形态、边界）是工程根 `GITHUB-AGENT.md`，随每个新建网关工程同轮落盘。**改配置请改 `github-config.json` 后重新发布，不要手改生成的 `build.yml`。**
 
 ## 零、先读这里（能力面与真缺口）
 
@@ -106,7 +106,7 @@
    或 `openapi.json` 的 `components.schemas.CanvasOpsRequest.properties.action.enum`、`x-agent-actions`；
    人读全量版随工程落在 `idaqcraft/agent-api/COMPONENT_API.md`。条数现取 `actions.json.actions.length`，本说明不写死。
 
-> **底座能力边界（重要）**：`component_*` / `layer_*` / `view_*` / `datasource_*` / `api_*` / `event_*` / `checkpoint_*` / `preview_*` / `app_*` 等通用组件画布动作，是从底座 desk-craft 继承的能力，**不是智能数采边缘网关的设计面**。本项目对外部 AI 承诺的设计面只有两块：网关编辑（`flow_*`）与空间大屏（`scene_*` / `studio_*` / `screen_*`）。
+> **底座能力边界（重要）**：`component_*` / `layer_*` / `view_*` / `datasource_*` / `api_*` / `event_*` / `checkpoint_*` / `preview_*` / `app_*` 等通用组件画布动作，是从底座 idaq-craft 继承的能力，**不是智能数采边缘网关的设计面**。本项目对外部 AI 承诺的设计面只有两块：网关编辑（`flow_*`）与空间大屏（`scene_*` / `studio_*` / `screen_*`）。
 
 ### 流程节点坐标的记忆规律（读 / 改 flows.json 必守）
 
@@ -257,7 +257,7 @@ curl -s -X POST http://127.0.0.1:18755/canvas-ops \
 }
 ```
 
-若本地端点设了 `DESKCRAFT_AGENT_TOKEN`，在 `env` 里加 `"DESKCRAFT_AGENT_TOKEN": "你的token"`（桥会自动带上 `Authorization: Bearer`）。
+若本地端点设了 `IDAQCRAFT_AGENT_TOKEN`，在 `env` 里加 `"IDAQCRAFT_AGENT_TOKEN": "你的token"`（桥会自动带上 `Authorization: Bearer`）。
 改完重启 Claude Desktop 即可在工具列表看到 `agent-api` 的工具（每枚动作一个；数量现取 `actions.json`，不要写死）。
 
 ## 三、安全模型
@@ -267,9 +267,9 @@ curl -s -X POST http://127.0.0.1:18755/canvas-ops \
   `[::1]`，端口为实际监听口或其顺延范围；显式白名单的反向代理域名除外），有 `Origin` 时必须是
   本机；`Sec-Fetch-Site: cross-site` 且无可用 `Origin` 直接拒。这是 DNS rebinding 的主防线，
   即使没配 token 也照挡。失败回 `403 WC_AGENT_FORBIDDEN` 并说明原因。
-- **可选 token**：环境变量 `DESKCRAFT_AGENT_TOKEN` 非空时，`/canvas-ops` 与 `/mcp` 必须带
+- **可选 token**：环境变量 `IDAQCRAFT_AGENT_TOKEN` 非空时，`/canvas-ops` 与 `/mcp` 必须带
   `Authorization: Bearer <token>`；比较走恒定时间算法。`?token=` **默认关闭**（URL 会进历史/日志），
-  仅当显式设 `DESKCRAFT_AGENT_ALLOW_TOKEN_QUERY=1` 才可用；`DESKCRAFT_AGENT_ALLOW_ANON=1`
+  仅当显式设 `IDAQCRAFT_AGENT_ALLOW_TOKEN_QUERY=1` 才可用；`IDAQCRAFT_AGENT_ALLOW_ANON=1`
   可显式降级为配了 token 也匿名（**不会**放宽来源闸）。`/health`、`/openapi.json` 始终公开。
 - **破坏性动作确认闸**：`actions.json` 里 `destructive` / `confirmRequired` 为真的动作
   （含 `plan_apply` 中含破坏性子动作的批），必须带 `args.confirm=true` 才下发，否则
@@ -283,11 +283,11 @@ curl -s -X POST http://127.0.0.1:18755/canvas-ops \
 
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |
-| `DESKCRAFT_AGENT_PORT` | `18755` | 本地端点端口；被占用时自动尝试 `+1 … +10`。 |
-| `DESKCRAFT_AGENT_TOKEN` | 空（不鉴权） | 设了则要求 Bearer token。 |
-| `DESKCRAFT_AGENT_ALLOW_ANON` | 关 | `1` / `true`：配了 token 也允许匿名；不放宽来源闸。 |
-| `DESKCRAFT_AGENT_ALLOW_TOKEN_QUERY` | 关 | `1` / `true`：额外允许 `?token=`（URL 会留痕，尽量别开）。 |
-| `DESKCRAFT_AGENT_EXTRA_HOSTS` | 空 | 逗号分隔的反代 hostname 白名单；跳过本机端口校验，默认空。 |
+| `IDAQCRAFT_AGENT_PORT` | `18755` | 本地端点端口；被占用时自动尝试 `+1 … +10`。 |
+| `IDAQCRAFT_AGENT_TOKEN` | 空（不鉴权） | 设了则要求 Bearer token。 |
+| `IDAQCRAFT_AGENT_ALLOW_ANON` | 关 | `1` / `true`：配了 token 也允许匿名；不放宽来源闸。 |
+| `IDAQCRAFT_AGENT_ALLOW_TOKEN_QUERY` | 关 | `1` / `true`：额外允许 `?token=`（URL 会留痕，尽量别开）。 |
+| `IDAQCRAFT_AGENT_EXTRA_HOSTS` | 空 | 逗号分隔的反代 hostname 白名单；跳过本机端口校验，默认空。 |
 
 ## 五、重新生成契约
 

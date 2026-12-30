@@ -5,10 +5,13 @@ edition.workspace = true
 
 [dependencies]
 application = { path = "../application" }
-infrastructure = { path = "../infrastructure" }
 domain = { path = "../domain" }
 common = { path = "../common" }
 axum = { workspace = true }
 tokio = { workspace = true }
 serde_json = { workspace = true }
 async-stream = { workspace = true }
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
+flow-engine = { path = "../vendor/flow-engine" }

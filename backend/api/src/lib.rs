@@ -11,7 +11,7 @@ use axum::http::header::{ACCESS_CONTROL_ALLOW_HEADERS, ACCESS_CONTROL_ALLOW_METH
 use axum::http::{HeaderValue, Method, Request, StatusCode};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, post};
+use axum::routing::{get, patch, post};
 use axum::{Json, Router};
 use serde_json::{json, Value};
 
@@ -36,7 +36,7 @@ async fn cors(State(state): State<ApiState>, req: Request<Body>, next: Next) -> 
     let allow = state.security.cors_origins.iter().any(|o| o == "*" || o == &origin);
     if req.method() == Method::OPTIONS {
         let mut b = Response::builder().status(StatusCode::NO_CONTENT)
-            .header(ACCESS_CONTROL_ALLOW_METHODS, "GET, POST, OPTIONS")
+            .header(ACCESS_CONTROL_ALLOW_METHODS, "GET, POST, PATCH, OPTIONS")
             .header(ACCESS_CONTROL_ALLOW_HEADERS, "content-type, authorization");
         if allow {
             b = b.header(ACCESS_CONTROL_ALLOW_ORIGIN, origin.as_str());
@@ -48,7 +48,7 @@ async fn cors(State(state): State<ApiState>, req: Request<Body>, next: Next) -> 
         res.headers_mut().insert(ACCESS_CONTROL_ALLOW_ORIGIN,
             HeaderValue::from_str(&origin).unwrap_or_else(|_| HeaderValue::from_static("*")));
     }
-    res.headers_mut().insert(ACCESS_CONTROL_ALLOW_METHODS, HeaderValue::from_static("GET, POST, OPTIONS"));
+    res.headers_mut().insert(ACCESS_CONTROL_ALLOW_METHODS, HeaderValue::from_static("GET, POST, PATCH, OPTIONS"));
     res.headers_mut().insert(ACCESS_CONTROL_ALLOW_HEADERS, HeaderValue::from_static("content-type, authorization"));
     res
 }
@@ -131,6 +131,31 @@ async fn flow_debug(
     }
 }
 
+async fn get_overrides(
+    State(service): State<Arc<FlowRuntimeService>>,
+    Path(id): Path<String>,
+) -> Json<Value> {
+    Json(json!({ "flowId": id, "overrides": service.overrides(&id).await }))
+}
+
+/// 运行态调参（2026-12-29）：只允许 capability-manifest.json 里标了 runtimeTunable 的字段；
+/// 写入 gateway/runtime-overrides.json 并重载该流程（不碰 flows.json —— 那是编辑器发布产物）。
+/// params 里值为 null 表示清除该键覆盖（恢复编辑器默认）。
+async fn set_node_params(
+    State(service): State<Arc<FlowRuntimeService>>,
+    Path((id, node_id)): Path<(String, String)>,
+    Json(body): Json<Value>,
+) -> Response {
+    let params = match body.get("params").and_then(Value::as_object) {
+        Some(p) if !p.is_empty() => p.clone(),
+        _ => return (StatusCode::BAD_REQUEST, Json(json!({ "error": "params 必填（对象，至少一个键；值为 null 表示清除覆盖）" }))).into_response(),
+    };
+    match service.set_node_params(&id, &node_id, &params).await {
+        Ok(applied) => Json(json!({ "ok": true, "flowId": id, "nodeId": node_id, "applied": applied })).into_response(),
+        Err(e) => (StatusCode::BAD_REQUEST, Json(json!({ "error": e }))).into_response(),
+    }
+}
+
 async fn nodes_status(State(service): State<Arc<FlowRuntimeService>>) -> Json<Value> {
     Json(json!(service.node_status().await))
 }
@@ -183,6 +208,8 @@ pub fn router(service: Arc<FlowRuntimeService>, security: SecurityConfig) -> Rou
         .route("/flows/:id/deploy", post(deploy_flow))
         .route("/flows/:id/probe", post(probe_flow))
         .route("/flows/:id/debug", get(flow_debug))
+        .route("/flows/:id/nodes/:nodeId/params", patch(set_node_params))
+        .route("/flows/:id/overrides", get(get_overrides))
         .route("/nodes/status", get(nodes_status))
         .route("/manifest", get(manifest))
         .route("/flows/:id/ui/stream", get(ui_stream))

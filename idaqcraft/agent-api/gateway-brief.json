@@ -1,7 +1,7 @@
 {
   "meta": {
     "specVersion": "1.0.0",
-    "contractDigest": "fnv1a-708dd900",
+    "contractDigest": "fnv1a-59100d31",
     "purpose": "智能数采边缘网关 · 网关编辑设计面冷启动选型：先按 family / typeNo 找节点，再用 gateway-api.json 看全量 configSchema。空间大屏见 studio-brief.json；底座继承的通用组件目录见 component-brief.json（非本项目设计面）；智能主链未实现环节见 actions.json 的 knownGaps。JSONata 表达式可用函数手册见 gateway-api.json 的 jsonataFunctions（编辑器插入候选同源）。"
   },
   "nodes": [

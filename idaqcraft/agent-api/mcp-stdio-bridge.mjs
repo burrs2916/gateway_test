@@ -8,13 +8,13 @@
 // 服务端不会主动推送消息，因此本桥对每条入站请求只做一次 HTTP POST，把响应原样写回 stdout。
 //
 // 环境变量：
-//   DESKCRAFT_AGENT_URL   —— 端点地址，默认 http://127.0.0.1:18755/mcp
-//   DESKCRAFT_AGENT_TOKEN —— 若本地端点设了 DESKCRAFT_AGENT_TOKEN，这里填同样的 token（自动加 Authorization: Bearer）
+//   IDAQCRAFT_AGENT_URL   —— 端点地址，默认 http://127.0.0.1:18755/mcp
+//   IDAQCRAFT_AGENT_TOKEN —— 若本地端点设了 IDAQCRAFT_AGENT_TOKEN，这里填同样的 token（自动加 Authorization: Bearer）
 //
 // 注意：stdout 只能写 JSON-RPC 消息，调试信息一律走 stderr（Claude Desktop 会读 stderr 日志）。
 
-const ENDPOINT = process.env.DESKCRAFT_AGENT_URL || "http://127.0.0.1:18755/mcp";
-const TOKEN = process.env.DESKCRAFT_AGENT_TOKEN || "";
+const ENDPOINT = process.env.IDAQCRAFT_AGENT_URL || "http://127.0.0.1:18755/mcp";
+const TOKEN = process.env.IDAQCRAFT_AGENT_TOKEN || "";
 
 let buffer = "";
 

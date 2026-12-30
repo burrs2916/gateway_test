@@ -1,4 +1,4 @@
-<!-- deskcraft-agent-entry -->
+<!-- idaqcraft-agent-entry -->
 # AGENTS.md — 第三方 AI 助手入口（智能数采边缘网关工程）
 
 本目录是智能数采边缘网关（idaq-craft）托管的工程：`idaqcraft/` 是工具自留件，
@@ -8,9 +8,10 @@
 
 1. 读 `idaqcraft/agent-api/project.json` — 目录上下文：projectDir / endpoint / contractDir、
    身份校验期望、工程红线；它也是运行时现生成的动态件，比任何端口惯例都可信。
+   其中的 `progress` 段是当前开发进度（stage / done / inProgress / next / handoff）——接手先看它。
 2. 读 `idaqcraft/agent-api/README.md` — 调用契约：HTTP 端点与请求形态、动作词表
    （`actions.json`）、参数口径、来源闸/确认闸规则、组件能力普查。
-3. 连上端点后先 `GET /health`，核对 `product=="desk-craft"`（历史协议标识，恒为此值）且 `contractDigest`
+3. 连上端点后先 `GET /health`，核对 `product=="idaq-craft"`（产品身份标识，恒为此值）且 `contractDigest`
    与 `project.json` 相同，否则说明连到同机别的服务或拿到过期契约，立即停止。
    本项目两块设计面的全量实现细节：网关编辑看 `gateway-api.json`，空间大屏看 `studio-api.json`；
    冷启动只读 brief 是 `gateway-brief.json` / `studio-brief.json`，人读手册是同目录的
@@ -21,6 +22,8 @@
    要现场操控再 `scene_open` 打开编辑器，之后才轮到 view_add / component_add。
    空间大屏同理：`studio_overview` / `studio_scene_list` / `studio_scene_get` 直读大屏场景库，
    `studio_scene_upsert` 直写；文件 profile 与发布包另走 `screen_set` / `screen_publish`。
+   工程目录里的流程清单直接读 `gateway/flows.index.json`（flowId → 流程名/是否隐藏/节点清单/连线）；
+   引擎真源是同目录的 `gateway/flows.json`（节点 `z` 即 flowId）。
 5. 调零入参的 `capabilities`：一次拿全逐动作 `argsSchema`、护栏位、真缺口与能力计数；
    这是控制面的自描述入口，别靠猜动作名与参数。
 6. 两个编辑器 Tab 都有同款读视图：`api_book_list`（接口册 + 引用计数）、`event_map`（组件级/全局事件图谱）；

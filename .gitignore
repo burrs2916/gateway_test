@@ -18,3 +18,20 @@ node_modules/
 
 # 从 GitHub Actions 拉回的产物（体积大、可重新拉取）
 releases/
+
+# 生成器产物（不是网关产品）：预览的自包含页面现在写进 .idaqcraft/preview，
+# 不再往工程根铺 React 骨架。下面 7 条留给历史遗留的残留文件——老版本发布曾把
+# package.json / src/ / tsconfig / vite.config / index.html 写进根目录，它们对网关产品无用：
+# 产品前端是 frontend/dist（网关发布时 SSG 生成，后端直接托管），
+# 编译脚本与 GitHub Actions 都不构建根目录那套。
+/.idaqcraft/
+/.idaqcraft-manifest.json
+/index.html
+/package.json
+/tsconfig.json
+/tsconfig.node.json
+/vite.config.ts
+/src/
+
+# 覆盖写留下的同名 .orig 备份（预览/同步覆盖旧文件时一次性留档，不进版本库）
+*.orig

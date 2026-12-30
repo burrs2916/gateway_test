@@ -3,7 +3,7 @@
     "title": "智能数采边缘网关 · 空间大屏设计器全量能力说明书",
     "description": "设计器场景 DSL、组件目录、图库/插件库、IPC 命令、库表、动作与真源边界的机器可读全量契约。",
     "specVersion": "1.0.0",
-    "generatedAt": "2026-12-22T04:49:41.923Z",
+    "generatedAt": "2026-12-26T04:45:47.479Z",
     "generator": "src/spatialRuntime/studioApiSpec.ts",
     "contractDigest": "fnv1a-6099dcc4"
   },

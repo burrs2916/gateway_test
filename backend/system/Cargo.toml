@@ -8,7 +8,6 @@ api = { path = "../api" }
 application = { path = "../application" }
 infrastructure = { path = "../infrastructure" }
 common = { path = "../common" }
-domain = { path = "../domain" }
 axum = { workspace = true }
 tokio = { workspace = true }
 serde = { workspace = true }

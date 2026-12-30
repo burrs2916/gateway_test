@@ -32,6 +32,14 @@ pub fn context() -> &'static FlowContext {
     CONTEXT.get_or_init(FlowContext::default)
 }
 
+/// 测试互斥：上下文是进程级单例，并行用例各自 `clear()/set()` 会互相踩（偶发失败）。
+/// 凡在测试里读写 `context()` 的用例先拿这把锁，保证串行。
+#[cfg(test)]
+pub(crate) fn test_guard() -> std::sync::MutexGuard<'static, ()> {
+    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    LOCK.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 fn get_path(root: &Map<String, Value>, path: &str) -> Option<Value> {
     let mut it = path.split('.');
     let mut cur = root.get(it.next()?)?;

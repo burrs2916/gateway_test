@@ -3,9 +3,9 @@
     "title": "智能数采边缘网关 · 网关编辑全量能力说明书",
     "description": "网关编辑画布、节点、配置节点、流程真源、动作与执行器状态的机器可读全量契约。",
     "specVersion": "1.0.0",
-    "generatedAt": "2026-12-22T04:49:41.923Z",
+    "generatedAt": "2026-12-26T04:45:47.479Z",
     "generator": "src/flowtypes/gatewayApiSpec.ts",
-    "contractDigest": "fnv1a-708dd900"
+    "contractDigest": "fnv1a-59100d31"
   },
   "transport": {
     "http": "127.0.0.1:18755（占用顺延 +1…+10），/canvas-ops、/mcp、/health、/openapi.json",
@@ -4904,14 +4904,14 @@
     {
       "action": "github_config_read",
       "category": "网关流程",
-      "purpose": "读当前网关的 GitHub 发布配置（仓库 owner/repo、分支、Actions 开关、tag 发布开关）与双通道产物约定：测试版=push/PR 的 artifact（名带 TEST-<run号>），正式版=v* tag 的 Release（tag 名即版本），产物拉到工程根 releases/<通道>/<版本>/。第三方 AI 冷启动先调它，知道这个网关绑了哪个仓库、配置从哪读、产物怎么分。只读、不改任何东西。host 编排，禁进 plan_apply。",
+      "purpose": "读当前网关的 GitHub 发布配置（仓库 owner/repo、分支、Actions 开关、编译平台）与产物约定：单通道，push/PR 编译出的 artifact（名带 TEST-<run号>）拉到工程根 releases/<通道>/<版本>/。第三方 AI 冷启动先调它，知道这个网关绑了哪个仓库、配置从哪读、产物怎么分。只读、不改任何东西。host 编排，禁进 plan_apply。",
       "sideEffect": "read",
       "planForbidden": true
     },
     {
       "action": "github_artifacts_list",
       "category": "网关流程",
-      "purpose": "列出 GitHub Actions 双通道可拉取产物（只读元数据、不下载文件）：channel=test 列最近成功 push/PR run 的 artifact（名带 TEST-，下载需 token）；channel=release 列最近 Release 的 assets（公开库免 token）。按版本+平台分组回包，每个产物带 id/平台/大小/时间/来源，供 github_artifacts_pull 按版本或 id 拉取。token 由前端本机注入，第三方 AI 不接触。host 编排，禁进 plan_apply。",
+      "purpose": "列出 GitHub Actions 可拉取产物（只读元数据、不下载文件）：单通道，channel 固定 test，列最近成功 push/PR run 的 artifact（名带 TEST-，下载需 token），版本标签形如 TEST-<run号>。按版本+平台分组回包，每个产物带 id/平台/大小/时间/来源，供 github_artifacts_pull 按版本或 id 拉取。token 由前端本机注入，第三方 AI 不接触。host 编排，禁进 plan_apply。",
       "sideEffect": "read",
       "planForbidden": true,
       "argsHint": "{ channel? }"
@@ -4919,7 +4919,7 @@
     {
       "action": "github_artifacts_pull",
       "category": "网关流程",
-      "purpose": "把指定版本产物从 GitHub 拉到工程根 releases/<channel>/<version>/<platform>/ 集中管理：下载→解两层包（GitHub 把 tar.gz 又包成 zip）→写 manifest.json 去重（已拉过跳过）。ids 省略＝拉该版本全部平台产物。token 由前端从本机 localStorage 注入（第三方 AI 不传也不接触），测试版 artifact 要求本机有 token（GitHub 硬限制），正式版 Release 公开库可免。拉取是用户按钮动作，AI 不代点构建/发布类动作的红线不变；本动作只取回已编译产物，不触发编译。host 编排，禁进 plan_apply。",
+      "purpose": "把指定版本产物从 GitHub 拉到工程根 releases/<channel>/<version>/<platform>/ 集中管理：下载→解两层包（GitHub 把 tar.gz 又包成 zip）→写 manifest.json 去重（已拉过跳过）。ids 省略＝拉该版本全部平台产物。token 由前端从本机 localStorage 注入（第三方 AI 不传也不接触），artifact 下载要求本机有 token（GitHub 硬限制）。拉取是用户按钮动作，AI 不代点构建/发布类动作的红线不变；本动作只取回已编译产物，不触发编译。host 编排，禁进 plan_apply。",
       "sideEffect": "write",
       "planForbidden": true,
       "argsHint": "{ channel, version, ids? }"

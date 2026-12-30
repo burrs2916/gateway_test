@@ -1,6 +1,9 @@
 //! HTTP 入口 + 静态前端托管：把 flows.json 里的 http in 节点变成真实端点，
 //! 让编译出的网关像 Node-RED 一样可被浏览器/外部系统直接访问。
 //! 请求 → emit 进 http in 节点（带 msg_id）→ 按同一 msg_id 从路由日志认领 http response 回包。
+//!
+//! 本文件只做 HTTP 适配（读请求、挑状态码、定 content-type）：
+//! 路由规则在 domain::http_routes，静态文件读取在端口 StaticAssets（由 system 注入）。
 
 use std::path::Path;
 use std::sync::Arc;
@@ -13,41 +16,11 @@ use axum::response::{IntoResponse, Response};
 use axum::Json;
 use serde_json::{json, Map, Value};
 
+use application::ports::StaticLookup;
 use application::FlowRuntimeService;
-use infrastructure;
+use domain::HttpRoute;
 
 const RESPONSE_WAIT_MS: u64 = 5000;
-
-#[derive(Clone, Debug)]
-pub struct HttpRoute {
-    pub path: String,
-    pub flow_id: String,
-    pub node_id: String,
-    pub responses: Vec<(String, u16)>,
-}
-
-/// 从 flows.json 扫 http in 节点及同流程 http response 节点。
-pub fn discover_routes(defs: &[Map<String, Value>]) -> Vec<HttpRoute> {
-    let str_of = |n: &Map<String, Value>, k: &str| {
-        n.get(k).and_then(Value::as_str).unwrap_or_default().to_string()
-    };
-    let mut routes = Vec::new();
-    for node in defs {
-        if str_of(node, "type") != "http in" { continue; }
-        let path = str_of(node, "url");
-        if path.is_empty() { continue; }
-        let flow_id = str_of(node, "z");
-        let responses = defs.iter()
-            .filter(|n| str_of(n, "type") == "http response" && str_of(n, "z") == flow_id)
-            .map(|n| {
-                let code = n.get("statusCode").and_then(Value::as_u64).unwrap_or(200).min(599) as u16;
-                (str_of(n, "id"), code.max(100))
-            }).collect();
-        routes.push(HttpRoute { path, flow_id, node_id: str_of(node, "id"), responses });
-    }
-    routes.sort_by(|a, b| a.path.cmp(&b.path));
-    routes
-}
 
 /// fallback：先匹配 http in 端点，再回退静态前端。
 pub async fn entry(
@@ -59,8 +32,7 @@ pub async fn entry(
     let query = req.uri().query().unwrap_or_default().to_string();
     let headers = req.headers().clone();
     let body_bytes = axum::body::to_bytes(req.into_body(), 1024 * 1024).await.unwrap_or_default();
-    let routes = discover_routes(&infrastructure::load_flow_defs(service.root()));
-    if let Some(route) = routes.iter().find(|r| r.path == path).cloned() {
+    if let Some(route) = service.http_routes().into_iter().find(|r| r.path == path) {
         return run_flow(&service, &route, &method, &path, &query, &headers, &body_bytes).await;
     }
     serve_static(&service, &path).await
@@ -116,25 +88,21 @@ async fn run_flow(
     }
 }
 
-/// 静态前端：读 frontend/dist，路径穿越防护，SPA 回退 index.html。
+/// 静态前端：取 frontend/dist 下的文件（越界/回退由端口实现判定），content-type 按实际命中文件定。
 async fn serve_static(service: &FlowRuntimeService, path: &str) -> Response {
     let rel = path.trim_start_matches('/');
     let rel = if rel.is_empty() { "index.html" } else { rel };
-    let base = Path::new(service.root()).join("frontend").join("dist");
-    let mut file = base.join(rel);
-    if !file.starts_with(&base) { return StatusCode::FORBIDDEN.into_response(); }
-    if !file.is_file() { file = base.join("index.html"); }
-    if !file.is_file() {
-        return (StatusCode::NOT_FOUND, Json(json!({
+    match service.static_asset(rel) {
+        StaticLookup::Forbidden => StatusCode::FORBIDDEN.into_response(),
+        StaticLookup::NotFound => (StatusCode::NOT_FOUND, Json(json!({
             "error": "未匹配 http in 端点，且 frontend/dist 不在场",
             "hint": "在流程里加 http in 节点并设 url，或构建前端到 frontend/dist"
-        }))).into_response();
+        }))).into_response(),
+        StaticLookup::Found(asset) => Response::builder().status(StatusCode::OK)
+            .header(header::CONTENT_TYPE, content_type(Path::new(&asset.path)))
+            .body(Body::from(asset.bytes))
+            .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response()),
     }
-    let Ok(bytes) = std::fs::read(&file) else { return StatusCode::INTERNAL_SERVER_ERROR.into_response(); };
-    Response::builder().status(StatusCode::OK)
-        .header(header::CONTENT_TYPE, content_type(&file))
-        .body(Body::from(bytes))
-        .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
 }
 
 fn content_type(path: &Path) -> &'static str {
@@ -154,20 +122,9 @@ fn content_type(path: &Path) -> &'static str {
 mod tests {
     use super::*;
     #[test]
-    fn discover_http_in_routes_and_response_status() {
-        let defs: Vec<Map<String, Value>> = vec![
-            json!({ "id": "tab1", "type": "tab" }).as_object().unwrap().clone(),
-            json!({ "id": "h1", "type": "http in", "z": "tab1", "url": "/api/temp" }).as_object().unwrap().clone(),
-            json!({ "id": "r1", "type": "http response", "z": "tab1", "statusCode": 201 }).as_object().unwrap().clone(),
-        ];
-        let routes = discover_routes(&defs);
-        assert_eq!(routes.len(), 1);
-        assert_eq!(routes[0].path, "/api/temp");
-        assert_eq!(routes[0].responses, vec![("r1".into(), 201u16)]);
-    }
-    #[test]
     fn content_type_mapping() {
         assert_eq!(content_type(Path::new("a.js")), "text/javascript; charset=utf-8");
+        assert_eq!(content_type(Path::new("console/console.css")), "text/css; charset=utf-8");
         assert_eq!(content_type(Path::new("a.xyz")), "application/octet-stream");
     }
 }

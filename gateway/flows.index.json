@@ -1,0 +1,338 @@
+{
+  "schema": "idaq.gateway.flows-index/v1",
+  "generatedBy": "idaq-craft",
+  "note": "只读索引：flows.json 是引擎真源（节点 z = 流程 id）；本文件由编辑器发布/预览时生成，手改无效。",
+  "flows": [
+    {
+      "id": "view-1798534382069-uscf5u",
+      "name": "1-Inject 数据类型与多属性（手动点击）",
+      "hidden": false,
+      "nodeCount": 19,
+      "edgeCount": 9,
+      "nodes": [
+        {
+          "id": "n_my8gxn41_h2t5q",
+          "type": "comment",
+          "name": "测试说明",
+          "wires": []
+        },
+        {
+          "id": "n_my8gxn5y_mp5ok",
+          "type": "idaq-inject",
+          "name": "1-string",
+          "wires": [
+            [
+              "n_my8gxn6g_p4sxf"
+            ]
+          ]
+        },
+        {
+          "id": "n_my8gxn6g_p4sxf",
+          "type": "idaq-debug",
+          "name": "结果-1-string",
+          "wires": []
+        },
+        {
+          "id": "n_my8gxn71_qd2zb",
+          "type": "idaq-inject",
+          "name": "2-number",
+          "wires": [
+            [
+              "n_my8gxn7j_8hq99"
+            ]
+          ]
+        },
+        {
+          "id": "n_my8gxn7j_8hq99",
+          "type": "idaq-debug",
+          "name": "结果-2-number",
+          "wires": []
+        },
+        {
+          "id": "n_my8gxn89_d010k",
+          "type": "idaq-inject",
+          "name": "3-boolean",
+          "wires": [
+            [
+              "n_my8gxn8r_hbbvk"
+            ]
+          ]
+        },
+        {
+          "id": "n_my8gxn8r_hbbvk",
+          "type": "idaq-debug",
+          "name": "结果-3-boolean",
+          "wires": []
+        },
+        {
+          "id": "n_my8gxn9d_ulfpt",
+          "type": "idaq-inject",
+          "name": "4-object",
+          "wires": [
+            [
+              "n_my8gxn9w_lvqvg"
+            ]
+          ]
+        },
+        {
+          "id": "n_my8gxn9w_lvqvg",
+          "type": "idaq-debug",
+          "name": "结果-4-object",
+          "wires": []
+        },
+        {
+          "id": "n_my8gxnaq_peukx",
+          "type": "idaq-inject",
+          "name": "5-buffer",
+          "wires": [
+            [
+              "n_my8gxnb9_a1tov"
+            ]
+          ]
+        },
+        {
+          "id": "n_my8gxnb9_a1tov",
+          "type": "idaq-debug",
+          "name": "结果-5-buffer",
+          "wires": []
+        },
+        {
+          "id": "n_my8gxnbt_5su8i",
+          "type": "idaq-inject",
+          "name": "6-timestamp",
+          "wires": [
+            [
+              "n_my8gxnc9_wyuw0"
+            ]
+          ]
+        },
+        {
+          "id": "n_my8gxnc9_wyuw0",
+          "type": "idaq-debug",
+          "name": "结果-6-timestamp",
+          "wires": []
+        },
+        {
+          "id": "n_my8gxncx_xxexg",
+          "type": "idaq-inject",
+          "name": "7-jsonata",
+          "wires": [
+            [
+              "n_my8gxndd_nzmts"
+            ]
+          ]
+        },
+        {
+          "id": "n_my8gxndd_nzmts",
+          "type": "idaq-debug",
+          "name": "结果-7-jsonata",
+          "wires": []
+        },
+        {
+          "id": "n_my8gxndu_oru10",
+          "type": "idaq-inject",
+          "name": "8-env",
+          "wires": [
+            [
+              "n_my8gxnea_dk8pg"
+            ]
+          ]
+        },
+        {
+          "id": "n_my8gxnea_dk8pg",
+          "type": "idaq-debug",
+          "name": "结果-8-env",
+          "wires": []
+        },
+        {
+          "id": "n_my8gxnf2_ioxan",
+          "type": "idaq-inject",
+          "name": "9-multi-props",
+          "wires": [
+            [
+              "n_my8gxnfi_jdiud"
+            ]
+          ]
+        },
+        {
+          "id": "n_my8gxnfi_jdiud",
+          "type": "idaq-debug",
+          "name": "结果-9-multi-props",
+          "wires": []
+        }
+      ]
+    },
+    {
+      "id": "view-1798534382229-cg1g76",
+      "name": "2-Inject 定时触发（间隔 / Cron / 启动一次）",
+      "hidden": false,
+      "nodeCount": 7,
+      "edgeCount": 3,
+      "nodes": [
+        {
+          "id": "n_my8gxnfz_2zjf8",
+          "type": "comment",
+          "name": "测试说明",
+          "wires": []
+        },
+        {
+          "id": "n_my8gxngf_ifoyp",
+          "type": "idaq-inject",
+          "name": "间隔 3 秒",
+          "wires": [
+            [
+              "n_my8gxnh1_9d3ba"
+            ]
+          ]
+        },
+        {
+          "id": "n_my8gxnh1_9d3ba",
+          "type": "idaq-debug",
+          "name": "定时结果-间隔 3 秒",
+          "wires": []
+        },
+        {
+          "id": "n_my8gxnhg_g4pf3",
+          "type": "idaq-inject",
+          "name": "Cron 每 5 秒",
+          "wires": [
+            [
+              "n_my8gxnhz_i13s9"
+            ]
+          ]
+        },
+        {
+          "id": "n_my8gxnhz_i13s9",
+          "type": "idaq-debug",
+          "name": "定时结果-Cron 每 5 秒",
+          "wires": []
+        },
+        {
+          "id": "n_my8gxnif_r2c4e",
+          "type": "idaq-inject",
+          "name": "启动后 2 秒一次",
+          "wires": [
+            [
+              "n_my8gxnj0_222ku"
+            ]
+          ]
+        },
+        {
+          "id": "n_my8gxnj0_222ku",
+          "type": "idaq-debug",
+          "name": "定时结果-启动后 2 秒一次",
+          "wires": []
+        }
+      ]
+    },
+    {
+      "id": "view-1798534382348-tqyxw4",
+      "name": "3-Status 节点：捕获节点状态",
+      "hidden": false,
+      "nodeCount": 12,
+      "edgeCount": 7,
+      "nodes": [
+        {
+          "id": "n_my8gxnjf_avj64",
+          "type": "comment",
+          "name": "测试说明",
+          "wires": []
+        },
+        {
+          "id": "n_my8gxnjv_3o8v1",
+          "type": "idaq-inject",
+          "name": "点击-正常",
+          "wires": [
+            [
+              "n_my8gxnka_pv9yg"
+            ]
+          ]
+        },
+        {
+          "id": "n_my8gxnka_pv9yg",
+          "type": "function",
+          "name": "设置绿色状态",
+          "wires": [
+            [
+              "n_my8gxnkz_cd1cw"
+            ]
+          ]
+        },
+        {
+          "id": "n_my8gxnkz_cd1cw",
+          "type": "idaq-debug",
+          "name": "业务输出-正常",
+          "wires": []
+        },
+        {
+          "id": "n_my8gxnle_i267m",
+          "type": "idaq-inject",
+          "name": "点击-错误",
+          "wires": [
+            [
+              "n_my8gxnlw_beexr"
+            ]
+          ]
+        },
+        {
+          "id": "n_my8gxnlw_beexr",
+          "type": "function",
+          "name": "设置红色状态",
+          "wires": [
+            [
+              "n_my8gxnmc_jyelz"
+            ]
+          ]
+        },
+        {
+          "id": "n_my8gxnmc_jyelz",
+          "type": "idaq-debug",
+          "name": "业务输出-错误",
+          "wires": []
+        },
+        {
+          "id": "n_my8gxnmx_foff2",
+          "type": "function",
+          "name": "格式化状态消息",
+          "wires": [
+            [
+              "n_my8gxnnc_fprux"
+            ]
+          ]
+        },
+        {
+          "id": "n_my8gxnnc_fprux",
+          "type": "idaq-debug",
+          "name": "状态消息（已格式化）",
+          "wires": []
+        },
+        {
+          "id": "n_my8gxnnt_so7uf",
+          "type": "idaq-debug",
+          "name": "全部状态（原始 msg）",
+          "wires": []
+        },
+        {
+          "id": "n_my8gxno8_zu9ew",
+          "type": "status",
+          "name": "监听两个 function",
+          "wires": [
+            [
+              "n_my8gxnmx_foff2"
+            ]
+          ]
+        },
+        {
+          "id": "n_my8gxnoy_5zdzg",
+          "type": "status",
+          "name": "监听全部节点 (scope=all)",
+          "wires": [
+            [
+              "n_my8gxnnt_so7uf"
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}

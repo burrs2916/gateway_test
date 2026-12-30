@@ -55,19 +55,18 @@ dependencies = [
  "axum",
  "common",
  "domain",
- "infrastructure",
+ "flow-engine",
  "serde_json",
  "tokio",
+ "tower",
 ]
 
 [[package]]
 name = "application"
 version = "0.1.0"
 dependencies = [
- "common",
  "domain",
  "flow-engine",
- "infrastructure",
  "serde_json",
  "tokio",
  "tracing",
@@ -729,6 +728,7 @@ name = "domain"
 version = "0.1.0"
 dependencies = [
  "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -1513,6 +1513,7 @@ dependencies = [
 name = "infrastructure"
 version = "0.1.0"
 dependencies = [
+ "application",
  "flow-engine",
  "serde_json",
  "tracing",
@@ -3204,7 +3205,6 @@ dependencies = [
  "application",
  "axum",
  "common",
- "domain",
  "infrastructure",
  "serde",
  "serde_json",

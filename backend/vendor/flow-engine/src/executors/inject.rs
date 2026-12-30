@@ -306,21 +306,27 @@ impl NodeExecutor for InjectExec {
         (ms > 0 && ms <= 2_147_483_000).then_some(ms)
     }
 
-    fn initial_delay_ms(&self, node: &RuntimeNode) -> u64 {
+    /// Node-RED `once`：部署后 onceDelay 秒先发一次，与 repeat/crontab 独立可叠加。
+    fn once_delay_ms(&self, node: &RuntimeNode) -> Option<u64> {
         let once = node
             .config
             .get("once")
             .and_then(|v| v.as_bool())
             .unwrap_or(false);
         if !once {
-            return 0;
+            return None;
         }
         let delay_sec = node
             .config
             .get("onceDelay")
             .and_then(|v| v.as_f64())
             .unwrap_or(0.1);
-        (delay_sec * 1000.0).max(1.0) as u64
+        Some((delay_sec * 1000.0).max(1.0) as u64)
+    }
+
+    /// once 触发与定时触发同一条求值路径（props → msg），但不受 crontab 命中约束。
+    async fn fire_once(&self, node: &RuntimeNode) -> FlowResult<Value> {
+        build_inject_msg(node, None)
     }
 
     async fn poll(&self, node: &RuntimeNode) -> FlowResult<Value> {
@@ -408,6 +414,7 @@ mod tests {
     // 用例②：自动取值——date / env / flow / global / msg / jsonata
     #[tokio::test]
     async fn case2_automatic_values() {
+        let _guard = crate::context::test_guard();
         context().clear();
         let ms = evaluate_prop_value("date", &Value::Null, None, "f1").unwrap();
         assert!(ms.as_u64().unwrap() > 1_700_000_000_000);
@@ -446,6 +453,7 @@ mod tests {
     // 用例③：失败可见 + 旧数据兼容 + 手动注入走 props
     #[tokio::test]
     async fn case3_errors_legacy_and_manual() {
+        let _guard = crate::context::test_guard();
         context().clear();
         assert!(evaluate_prop_value("flow", &serde_json::json!("missing"), None, "f1").is_err());
         assert!(evaluate_prop_value("jsonata", &serde_json::json!("payload.["), None, "f1").is_err());
@@ -479,7 +487,7 @@ mod tests {
     }
 
     #[test]
-    fn period_and_initial_delay_unchanged() {
+    fn period_and_once_delay() {
         let exec = InjectExec;
         let n = inject_node(Map::from_iter([("repeat".into(), serde_json::json!(5000))]), "f1");
         assert_eq!(exec.io_period_ms(&n), Some(5000));
@@ -492,7 +500,12 @@ mod tests {
             ]),
             "f1",
         );
-        assert_eq!(exec.initial_delay_ms(&n), 2500);
+        assert_eq!(exec.once_delay_ms(&n), Some(2500));
+        // once 不再借用「首次 poll 延时」通道：没有 repeat/crontab 时 io_period 仍是 None。
+        assert_eq!(exec.io_period_ms(&n), None);
+        assert_eq!(exec.initial_delay_ms(&n), 0);
+        let off = inject_node(Map::from_iter([("once".into(), serde_json::json!(false))]), "f1");
+        assert_eq!(exec.once_delay_ms(&off), None);
     }
 
     // 用例④：repeat 单位对齐 Node-RED（秒）；旧毫秒数据兼容；cron 走 1s 检查。
@@ -515,6 +528,7 @@ mod tests {
     // 用例⑤：cron 命中注入、同分钟去重、非法表达式如实报错。
     #[tokio::test]
     async fn cron_fires_once_per_minute_and_reports_bad_expr() {
+        let _guard = crate::context::test_guard();
         context().clear();
         let cfg = Map::from_iter([
             ("crontab".into(), serde_json::json!("* * * * * *")),

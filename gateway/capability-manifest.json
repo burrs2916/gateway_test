@@ -33,6 +33,7 @@
           "inline": true,
           "inlineFooterInject": true,
           "group": "属性",
+          "runtimeTunable": true,
           "defaultValue": [
             {
               "p": "payload",
@@ -117,20 +118,23 @@
           "label": "payload（无 props 时）",
           "type": "text",
           "defaultValue": "",
-          "group": "属性"
+          "group": "属性",
+          "runtimeTunable": true
         },
         {
           "key": "topic",
           "label": "topic",
           "type": "text",
           "defaultValue": "",
-          "group": "属性"
+          "group": "属性",
+          "runtimeTunable": true
         },
         {
           "key": "schedule",
           "label": "触发方式",
           "type": "schedule",
           "group": "触发",
+          "runtimeTunable": true,
           "scheduleKeys": {
             "repeat": "repeat",
             "crontab": "crontab"
@@ -143,14 +147,16 @@
           "defaultValue": 5,
           "min": 0,
           "max": 86400,
-          "group": "触发"
+          "group": "触发",
+          "runtimeTunable": true
         },
         {
           "key": "crontab",
           "label": "cron 表达式",
           "type": "text",
           "defaultValue": "",
-          "group": "触发"
+          "group": "触发",
+          "runtimeTunable": true
         },
         {
           "key": "once",
@@ -166,7 +172,8 @@
           "defaultValue": 0.1,
           "min": 0,
           "max": 86400,
-          "group": "触发"
+          "group": "触发",
+          "runtimeTunable": true
         }
       ],
       "defaultConfig": {
@@ -212,7 +219,8 @@
           "key": "active",
           "label": "启用调试",
           "type": "toggle",
-          "defaultValue": true
+          "defaultValue": true,
+          "runtimeTunable": true
         },
         {
           "key": "complete",
@@ -243,7 +251,8 @@
           "label": "输出到调试侧栏",
           "type": "toggle",
           "defaultValue": true,
-          "group": "输出"
+          "group": "输出",
+          "runtimeTunable": true
         },
         {
           "key": "console",
@@ -257,7 +266,8 @@
           "label": "输出到节点状态",
           "type": "toggle",
           "defaultValue": false,
-          "group": "状态"
+          "group": "状态",
+          "runtimeTunable": true
         },
         {
           "key": "statusVal",
@@ -362,7 +372,8 @@
           "type": "number",
           "defaultValue": 1,
           "min": 1,
-          "max": 125
+          "max": 125,
+          "runtimeTunable": true
         },
         {
           "key": "pollInterval",
@@ -370,7 +381,8 @@
           "type": "number",
           "defaultValue": 5000,
           "min": 100,
-          "max": 86400000
+          "max": 86400000,
+          "runtimeTunable": true
         }
       ],
       "defaultConfig": {
@@ -421,7 +433,8 @@
           "type": "number",
           "defaultValue": 1000,
           "min": 100,
-          "max": 60000
+          "max": 60000,
+          "runtimeTunable": true
         }
       ],
       "defaultConfig": {
@@ -452,7 +465,8 @@
           "type": "number",
           "defaultValue": 1,
           "min": -1000000,
-          "max": 1000000
+          "max": 1000000,
+          "runtimeTunable": true
         },
         {
           "key": "offset",
@@ -460,7 +474,8 @@
           "type": "number",
           "defaultValue": 0,
           "min": -1000000,
-          "max": 1000000
+          "max": 1000000,
+          "runtimeTunable": true
         },
         {
           "key": "precision",
@@ -468,7 +483,8 @@
           "type": "number",
           "defaultValue": 2,
           "min": 0,
-          "max": 8
+          "max": 8,
+          "runtimeTunable": true
         }
       ],
       "defaultConfig": {
@@ -498,7 +514,8 @@
           "type": "number",
           "defaultValue": 0,
           "min": -1000000000,
-          "max": 1000000000
+          "max": 1000000000,
+          "runtimeTunable": true
         },
         {
           "key": "max",
@@ -506,7 +523,8 @@
           "type": "number",
           "defaultValue": 100,
           "min": -1000000000,
-          "max": 1000000000
+          "max": 1000000000,
+          "runtimeTunable": true
         },
         {
           "key": "deadband",
@@ -514,7 +532,8 @@
           "type": "number",
           "defaultValue": 0,
           "min": 0,
-          "max": 1000000
+          "max": 1000000,
+          "runtimeTunable": true
         },
         {
           "key": "dropInvalid",
@@ -988,7 +1007,8 @@
           "type": "number",
           "defaultValue": 1,
           "min": 1,
-          "max": 10000
+          "max": 10000,
+          "runtimeTunable": true
         }
       ],
       "defaultConfig": {
@@ -1337,7 +1357,8 @@
           "type": "number",
           "defaultValue": 0,
           "min": -1000000000,
-          "max": 1000000000
+          "max": 1000000000,
+          "runtimeTunable": true
         },
         {
           "key": "maxin",
@@ -1345,7 +1366,8 @@
           "type": "number",
           "defaultValue": 100,
           "min": -1000000000,
-          "max": 1000000000
+          "max": 1000000000,
+          "runtimeTunable": true
         },
         {
           "key": "minout",
@@ -1353,7 +1375,8 @@
           "type": "number",
           "defaultValue": 0,
           "min": -1000000000,
-          "max": 1000000000
+          "max": 1000000000,
+          "runtimeTunable": true
         },
         {
           "key": "maxout",
@@ -1361,7 +1384,8 @@
           "type": "number",
           "defaultValue": 100,
           "min": -1000000000,
-          "max": 1000000000
+          "max": 1000000000,
+          "runtimeTunable": true
         },
         {
           "key": "action",
@@ -1473,7 +1497,8 @@
           "type": "number",
           "defaultValue": 0,
           "min": 0,
-          "max": 60000
+          "max": 60000,
+          "runtimeTunable": true
         },
         {
           "key": "rate",
@@ -1481,7 +1506,8 @@
           "type": "number",
           "defaultValue": 1,
           "min": 0.1,
-          "max": 10000
+          "max": 10000,
+          "runtimeTunable": true
         },
         {
           "key": "rateUnits",
@@ -1527,7 +1553,8 @@
           "type": "number",
           "defaultValue": 1,
           "min": 1,
-          "max": 86400
+          "max": 86400,
+          "runtimeTunable": true
         }
       ],
       "defaultConfig": {
@@ -2136,7 +2163,8 @@
           "type": "number",
           "defaultValue": 60,
           "min": 2,
-          "max": 600
+          "max": 600,
+          "runtimeTunable": true
         },
         {
           "key": "min",
@@ -2144,7 +2172,8 @@
           "type": "number",
           "defaultValue": 0,
           "min": -1000000000,
-          "max": 1000000000
+          "max": 1000000000,
+          "runtimeTunable": true
         },
         {
           "key": "max",
@@ -2152,7 +2181,8 @@
           "type": "number",
           "defaultValue": 100,
           "min": -1000000000,
-          "max": 1000000000
+          "max": 1000000000,
+          "runtimeTunable": true
         },
         {
           "key": "panel",
@@ -2971,7 +3001,8 @@
           "type": "number",
           "defaultValue": 1000,
           "min": 100,
-          "max": 600000
+          "max": 600000,
+          "runtimeTunable": true
         },
         {
           "key": "reconnectMs",
@@ -3106,7 +3137,8 @@
           "type": "number",
           "defaultValue": 1000,
           "min": 50,
-          "max": 600000
+          "max": 600000,
+          "runtimeTunable": true
         }
       ],
       "defaultConfig": {
@@ -3153,7 +3185,8 @@
           "type": "number",
           "defaultValue": 1000,
           "min": 100,
-          "max": 600000
+          "max": 600000,
+          "runtimeTunable": true
         },
         {
           "key": "username",
@@ -3241,7 +3274,8 @@
           "type": "number",
           "defaultValue": 5000,
           "min": 200,
-          "max": 600000
+          "max": 600000,
+          "runtimeTunable": true
         }
       ],
       "defaultConfig": {
@@ -3293,7 +3327,8 @@
           "type": "number",
           "defaultValue": 1,
           "min": 1,
-          "max": 1000
+          "max": 1000,
+          "runtimeTunable": true
         },
         {
           "key": "acks",
@@ -3321,7 +3356,8 @@
           "type": "number",
           "defaultValue": 15000,
           "min": 100,
-          "max": 600000
+          "max": 600000,
+          "runtimeTunable": true
         }
       ],
       "defaultConfig": {
@@ -3374,7 +3410,8 @@
           "type": "number",
           "defaultValue": 20,
           "min": 1,
-          "max": 1000
+          "max": 1000,
+          "runtimeTunable": true
         },
         {
           "key": "emptyText",
@@ -3427,7 +3464,8 @@
           "type": "number",
           "defaultValue": 0,
           "min": 0,
-          "max": 86400000
+          "max": 86400000,
+          "runtimeTunable": true
         }
       ],
       "defaultConfig": {
