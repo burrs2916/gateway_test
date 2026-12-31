@@ -51,8 +51,17 @@ export interface RuntimeFlowSnapshot {
 
 async function getJson<T>(url: string): Promise<T> {
   const res = await fetch(url, { headers: { Accept: "application/json" } });
-  if (!res.ok) throw new Error(`${url} → HTTP ${res.status}`);
+  if (!res.ok) throw new Error(await errorText(res));
   return (await res.json()) as T;
+}
+
+/** 错误响应 → 可读文案：网关 400 的 JSON 形如 {"error":"流程 xxx 未运行"}，直接取 error 字段。 */
+async function errorText(res: Response): Promise<string> {
+  try {
+    const body = (await res.json()) as { error?: unknown };
+    if (typeof body?.error === "string" && body.error) return body.error;
+  } catch { /* 非 JSON 错误体 */ }
+  return `HTTP ${res.status}`;
 }
 
 /** 节点运行状态快照（与编辑器 flowEngineNodeStatus 同一契约：node_id/state/shape/text）。 */
@@ -68,10 +77,7 @@ export async function probeNode(flowId: string, nodeId: string): Promise<void> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ nodeId, payload: {} }),
   });
-  if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(text || `HTTP ${res.status}`);
-  }
+  if (!res.ok) throw new Error(await errorText(res));
 }
 
 /** 调试捕获（debug 节点按钮 → 调试面板）：GET /flows/:id/debug?cursor=&nodeId=。 */

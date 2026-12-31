@@ -2,10 +2,10 @@
  * runtime/console/hooks/useNodeActions.ts — 节点按钮的行为（与编辑器同一条腿）。
  *
  * - inject 按钮：POST /flows/:id/probe（立即注入一次）；
- * - toggle 按钮（debug 节点）：开/关调试抽屉（同一节点再点一次收起）；
+ * - toggle 按钮（debug 节点）：开/关调试输出弹窗（同一节点再点一次关闭）；
  * - 属性区底部「立即注入」（list-editor inlineFooterInject 派发的事件）同样走 probe。
  */
-import { useCallback, useEffect, type Dispatch, type SetStateAction } from "react";
+import { useCallback, useEffect, useRef, type Dispatch, type SetStateAction } from "react";
 import { probeNode } from "../../../shared/api";
 
 export function useNodeActions(opts: {
@@ -13,8 +13,12 @@ export function useNodeActions(opts: {
   showNotice: (message: string, ms?: number) => void;
   clearNotice: () => void;
   setDebugNode: Dispatch<SetStateAction<string | null>>;
+  /** 注入成功后回调：调试弹窗立刻拉一次（不等下一个轮询周期） */
+  onProbed?: () => void;
 }) {
-  const { tabId, showNotice, clearNotice, setDebugNode } = opts;
+  const { tabId, showNotice, clearNotice, setDebugNode, onProbed } = opts;
+  const onProbedRef = useRef(onProbed);
+  onProbedRef.current = onProbed;
 
   // inject 属性区底部「立即注入」（list-editor inlineFooterInject 派发的事件，与编辑器同一条腿）
   useEffect(() => {
@@ -23,7 +27,7 @@ export function useNodeActions(opts: {
       const nodeId = String(detail?.nodeId ?? "");
       const flowId = String(detail?.flowId ?? tabId);
       if (!nodeId) return;
-      void probeNode(flowId, nodeId).catch((err: unknown) => {
+      void probeNode(flowId, nodeId).then(() => onProbedRef.current?.()).catch((err: unknown) => {
         showNotice(`注入失败：${err instanceof Error ? err.message : String(err)}`, 4000);
       });
     };
@@ -34,7 +38,10 @@ export function useNodeActions(opts: {
   const handleNodeButton = useCallback((nodeId: string, spec: Record<string, unknown>) => {
     const flowId = String(spec.flowId ?? "");
     if (spec.action === "inject") {
-      void probeNode(flowId, nodeId).then(() => clearNotice()).catch((e: unknown) => {
+      void probeNode(flowId, nodeId).then(() => {
+        clearNotice();
+        onProbedRef.current?.();
+      }).catch((e: unknown) => {
         showNotice(`注入失败：${e instanceof Error ? e.message : String(e)}`, 4000);
       });
       return;

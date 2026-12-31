@@ -16,7 +16,7 @@ Rust 网关进程 fallback 直接托管 `dist/`：未命中 http in 端点的请
 | `src/features/console-tabs/` | features | 顶栏 tab：清单 `consoleTabs.ts` + `useConsoleTabs` |
 | `src/features/node-status/` | features | 节点状态轮询（`GET /nodes/status`） |
 | `src/features/node-actions/` | features | 节点动作：左侧按钮触发（inject）、右侧按钮查看（debug） |
-| `src/features/debug-drawer/` | features | 调试抽屉：捕获 `debug` 节点输出 |
+| `src/features/debug-drawer/` | features | 调试输出弹窗：捕获 `debug` 节点输出（实时/暂停/清空/搜索/范围/展开/复制） |
 | `src/features/runtime-tuning/` | features | 运行态调参：`PATCH …/params` + `GET /overrides` |
 | `src/entities/node/` | entities | 节点实体：`model/{catalog,icons,sizing,families}` + `ui/{CapabilityNode,PropertyView}` |
 | `src/entities/flow/` | entities | 流程实体：网格 `model/grid.ts` |

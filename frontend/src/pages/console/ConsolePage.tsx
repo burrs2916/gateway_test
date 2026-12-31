@@ -24,7 +24,7 @@ import { InspectorPanel } from "../../widgets/inspector-panel";
 import { useConsoleTabs } from "../../features/console-tabs";
 import { useNotice } from "../../shared/lib";
 import { useNodeStatusPoll } from "../../features/node-status";
-import { useDebugCapture } from "../../features/debug-drawer";
+import { DebugDialog } from "../../features/debug-drawer";
 import { useRuntimeOverrides } from "../../features/runtime-tuning";
 import { useNodeActions } from "../../features/node-actions";
 import { useConsoleGraph } from "../../widgets/flow-canvas";
@@ -35,6 +35,8 @@ export function GatewayConsole({ boot }: { boot: GatewayConsoleBootstrap }) {
   const { statusMap, running, conn } = useNodeStatusPoll();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [debugNode, setDebugNode] = useState<string | null>(null);
+  // inject 成功后自增 → 调试弹窗立刻拉一次（不等下一个 500ms 轮询周期）
+  const [debugTick, setDebugTick] = useState(0);
   const [minimapVisible, setMinimapVisible] = useState(boot.minimapVisible !== false);
   // 视口与编辑器同源：scene.flowViewports[tabId]（没有存档才 fitView）
   const savedViewport = boot.viewports?.[tabId];
@@ -44,9 +46,11 @@ export function GatewayConsole({ boot }: { boot: GatewayConsoleBootstrap }) {
     setZoom(boot.viewports?.[tabId]?.zoom ?? 1);
   }, [tabId, boot.viewports]);
 
-  const debugList = useDebugCapture(tabId, debugNode);
   const { overrides, saving, patchParams } = useRuntimeOverrides(tabId, showNotice, clearNotice);
-  const { handleNodeButton } = useNodeActions({ tabId, showNotice, clearNotice, setDebugNode });
+  const { handleNodeButton } = useNodeActions({ tabId, showNotice, clearNotice, setDebugNode, onProbed: () => setDebugTick((n) => n + 1) });
+  // 被调试的 debug 节点：运行态是否启用 = 覆盖值优先，其次流程定义（缺省 true）
+  const debugNodeDef = useMemo(() => flows.find((n) => n.id === debugNode) ?? null, [flows, debugNode]);
+  const debugActive = (overrides[debugNode ?? ""]?.active ?? debugNodeDef?.active ?? true) !== false;
 
   const canvasBg = boot.canvasBg;
   const canvasStyle = useMemo(() => canvasBackgroundStyle(canvasBg), [canvasBg]);
@@ -112,13 +116,9 @@ export function GatewayConsole({ boot }: { boot: GatewayConsoleBootstrap }) {
           onSelectNode={selectNode}
           onPaneClick={() => setSelectedId(null)}
         />
-        {(selected || debugNode) && (
+        {selected && (
           <InspectorPanel
-            tabId={tabId}
-            tabName={tabName}
             selected={selected}
-            debugNode={debugNode}
-            debugList={debugList}
             overrides={overrides}
             saving={saving}
             statusMap={statusMap}
@@ -130,6 +130,17 @@ export function GatewayConsole({ boot }: { boot: GatewayConsoleBootstrap }) {
           />
         )}
       </Box>
+      <DebugDialog
+        open={debugNode !== null}
+        tabId={tabId}
+        tabName={tabName(tabId)}
+        node={debugNodeDef}
+        active={debugActive}
+        enabling={saving}
+        onEnable={() => { if (debugNode) void patchParams(debugNode, { active: true }); }}
+        refreshToken={debugTick}
+        onClose={() => setDebugNode(null)}
+      />
     </Box>
   );
 }

@@ -809,15 +809,18 @@ impl FlowEngine {
 
     /// 路由日志增量回读。cursor 是全局单调序号（不是数组下标——下标会被 2048 滚动打乱）。
     /// 返回下一个游标（最后一条的序号）与该序号之后的所有消息；无新消息返回原 cursor。
+    /// 游标大于当前最大序号 = 引擎已重建（流程重部署后序号归零）的过期游标：从头回读，
+    /// 否则客户端会永远停在旧游标上、再也收不到新消息。
     pub async fn debug_since(&self, cursor: usize) -> (usize, Vec<RoutedMessage>) {
         let log = self.ctx.debug_log.lock().await;
-        let after = cursor as u64;
+        let last = log.last().map_or(0, |(seq, _)| *seq);
+        let after = if cursor as u64 > last { 0 } else { cursor as u64 };
         let messages: Vec<RoutedMessage> = log
             .iter()
             .filter(|(seq, _)| *seq > after)
             .map(|(_, m)| m.clone())
             .collect();
-        let next = log.last().map_or(cursor as u64, |(seq, _)| *seq).max(after);
+        let next = last.max(after);
         (next as usize, messages)
     }
 
@@ -829,13 +832,14 @@ impl FlowEngine {
     /// debug 节点捕获消息增量回读（cursor 语义同 debug_since：全局单调序号）。
     pub async fn debug_capture_since(&self, cursor: usize) -> (usize, Vec<DebugMessage>) {
         let log = self.ctx.debug_capture_log.lock().await;
-        let after = cursor as u64;
+        let last = log.last().map_or(0, |(seq, _)| *seq);
+        let after = if cursor as u64 > last { 0 } else { cursor as u64 };
         let messages: Vec<DebugMessage> = log
             .iter()
             .filter(|(seq, _)| *seq > after)
             .map(|(_, m)| m.clone())
             .collect();
-        let next = log.last().map_or(cursor as u64, |(seq, _)| *seq).max(after);
+        let next = last.max(after);
         (next as usize, messages)
     }
 
@@ -1094,6 +1098,75 @@ mod tests {
         assert!(c2 > c1, "游标必须随新消息推进（旧实现会永久卡在 2048）");
         let vals: Vec<i64> = got.iter().filter_map(|m| m.value.as_i64()).collect();
         assert_eq!(vals, vec![2100, 2101, 2102, 2103, 2104]);
+        engine.stop().await.unwrap();
+    }
+
+    /// 回归（2026-12-31）：流程重部署（运行态调参 PATCH / deploy）会重建引擎，捕获序号归零。
+    /// 客户端手里还是旧游标（> 新引擎最大序号）时必须视为过期游标从头回读——
+    /// 否则调试输出在重部署后永远静默（网关控制台实测：PATCH 后 cursor=19 再也拿不到消息）。
+    #[tokio::test]
+    async fn debug_capture_stale_cursor_after_restart_replays() {
+        let mut engine = FlowEngine::start(graph(json!([["dbg"]]))).await.unwrap();
+        for i in 0..5 {
+            engine.emit("dbg", json!({"payload": i})).await.unwrap();
+        }
+        let mut cursor = 0usize;
+        for _ in 0..100 {
+            let (next, log) = engine.debug_capture_since(cursor).await;
+            cursor = next;
+            if cursor >= 5 { break; }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        assert_eq!(cursor, 5, "旧引擎游标推进到 5");
+        engine.stop().await.unwrap();
+
+        // 重部署 = 新引擎实例：序号从 1 重新开始
+        let mut engine = FlowEngine::start(graph(json!([["dbg"]]))).await.unwrap();
+        engine.emit("dbg", json!({"payload": "after-restart"})).await.unwrap();
+        let mut got = Vec::new();
+        let mut c = cursor;
+        for _ in 0..100 {
+            let (next, log) = engine.debug_capture_since(c).await;
+            c = next;
+            got.extend(log);
+            if !got.is_empty() { break; }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        assert_eq!(got.len(), 1, "过期游标必须从头回读，不能静默");
+        assert_eq!(got[0].value, json!("after-restart"));
+        assert_eq!(c, 1, "游标回到新引擎的序号");
+        engine.stop().await.unwrap();
+    }
+
+    /// 同上：路由日志（debug_since）在引擎重建后同样回读过期游标。
+    #[tokio::test]
+    async fn debug_route_stale_cursor_after_restart_replays() {
+        let mut engine = FlowEngine::start(graph(json!([["dbg"]]))).await.unwrap();
+        for i in 0..3 {
+            engine.emit("in", json!({"payload": i})).await.unwrap();
+        }
+        let mut cursor = 0usize;
+        for _ in 0..100 {
+            let (next, log) = engine.debug_since(cursor).await;
+            cursor = next;
+            if log.len() >= 3 { break; }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        engine.stop().await.unwrap();
+
+        let mut engine = FlowEngine::start(graph(json!([["dbg"]]))).await.unwrap();
+        engine.emit("in", json!({"payload": "after-restart"})).await.unwrap();
+        let mut got = Vec::new();
+        let mut c = cursor;
+        for _ in 0..100 {
+            let (next, log) = engine.debug_since(c).await;
+            c = next;
+            got.extend(log);
+            if !got.is_empty() { break; }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        assert_eq!(got.len(), 1, "过期游标必须从头回读");
+        assert_eq!(got[0].payload, json!({"payload": "after-restart"}));
         engine.stop().await.unwrap();
     }
 
