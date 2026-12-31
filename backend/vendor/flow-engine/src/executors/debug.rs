@@ -15,7 +15,7 @@
 //! 独立捕获通道 broadcast + 有界日志，可被 sidecar/云端订阅，不依赖编辑器 websocket。
 
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use async_trait::async_trait;
 use serde_json::Value;
@@ -38,6 +38,69 @@ fn get_at<'a>(root: &'a Value, path: &str) -> Option<&'a Value> {
         cur = cur.get(seg)?;
     }
     Some(cur)
+}
+
+/// 调试捕获长度上限默认值（对齐 Node-RED `RED.settings.debugMaxLength || 1000`，21-debug.js）。
+pub const DEFAULT_DEBUG_MAX_LENGTH: usize = 1000;
+
+/// 捕获长度上限：节点 `maxLength`（正数）> 环境变量 `IDAQCRAFT_DEBUG_MAX_LENGTH`（正数）> 1000。
+pub fn debug_max_length(config: &serde_json::Map<String, Value>) -> usize {
+    if let Some(n) = config.get("maxLength").and_then(Value::as_u64).filter(|n| *n > 0) {
+        return n as usize;
+    }
+    static ENV_MAX: OnceLock<Option<usize>> = OnceLock::new();
+    ENV_MAX
+        .get_or_init(|| {
+            std::env::var("IDAQCRAFT_DEBUG_MAX_LENGTH")
+                .ok()
+                .and_then(|v| v.trim().parse::<usize>().ok())
+                .filter(|n| *n > 0)
+        })
+        .unwrap_or(DEFAULT_DEBUG_MAX_LENGTH)
+}
+
+/// 对齐 Node-RED `RED.util.encodeObject`（maxLength 截断，递归）：
+/// - 字符串超长 → 前 `max` 个字符 + `...`；
+/// - 数组超长 → `{__enc__:true, type:"array", data:[前 max 项], length:原长度}`；
+/// - 对象逐键递归，其它标量原样。
+pub fn truncate_debug_value(value: Value, max: usize) -> Value {
+    if max == 0 {
+        return value;
+    }
+    match value {
+        Value::String(s) => {
+            if s.chars().count() > max {
+                let head: String = s.chars().take(max).collect();
+                Value::String(format!("{head}..."))
+            } else {
+                Value::String(s)
+            }
+        }
+        Value::Array(items) => {
+            let total = items.len();
+            let mut truncated: Vec<Value> = items
+                .into_iter()
+                .map(|v| truncate_debug_value(v, max))
+                .collect();
+            if total > max {
+                truncated.truncate(max);
+                let mut m = serde_json::Map::new();
+                m.insert("__enc__".into(), Value::Bool(true));
+                m.insert("type".into(), Value::String("array".into()));
+                m.insert("data".into(), Value::Array(truncated));
+                m.insert("length".into(), Value::from(total));
+                Value::Object(m)
+            } else {
+                Value::Array(truncated)
+            }
+        }
+        Value::Object(map) => Value::Object(
+            map.into_iter()
+                .map(|(k, v)| (k, truncate_debug_value(v, max)))
+                .collect(),
+        ),
+        other => other,
+    }
 }
 
 fn str_of(config: &Value, key: &str) -> String {
@@ -217,6 +280,21 @@ impl NodeExecutor for DebugExec {
     }
 
     fn transform(&self, node: &RuntimeNode, payload: Value) -> FlowResult<TransformOut> {
+        // Node-RED 21-debug.js:141：忽略由本节点自己发出的状态消息（msg.status.source.id === 本节点），
+        // 否则「status 节点 → debug」这类链路会自己触发自己（回环/刷屏）。三个去向一律不写。
+        let self_status = payload
+            .get("status")
+            .and_then(|s| s.get("source"))
+            .and_then(|s| s.get("id"))
+            .and_then(Value::as_str)
+            == Some(node.id.as_str());
+        if self_status {
+            return Ok(TransformOut::Debug {
+                value: Value::Null,
+                property: String::new(),
+                meta: DebugMeta { to_sidebar: false, console: false, status: None },
+            });
+        }
         let config = Value::Object(node.config.clone());
         let flow_id = node.config.get("__flow_id__").and_then(|v| v.as_str()).unwrap_or("default");
         let (value, property, meta) = prepare_debug(&config, &payload, flow_id)?;
@@ -458,5 +536,64 @@ mod tests {
         }
         let n = node(cfg(vec![("targetType", json!("jsonata")), ("complete", Value::String("payload.[".into()))]));
         assert!(DebugExec.transform(&n, json!({})).is_err());
+    }
+
+    #[test]
+    fn ignores_status_messages_from_itself() {
+        // Node-RED 21-debug.js:141：msg.status.source.id === 本节点 → 直接忽略（三个去向都不写）
+        let n = node(cfg(vec![
+            ("tostatus", json!(true)),
+            ("console", json!(true)),
+            ("tosidebar", json!(true)),
+        ]));
+        match out(&n, json!({"payload": "self", "status": {"source": {"id": "dbg"}}})) {
+            TransformOut::Debug { value, meta, .. } => {
+                assert_eq!(value, Value::Null);
+                assert!(!meta.to_sidebar, "自身状态消息不应写调试侧栏");
+                assert!(!meta.console, "自身状态消息不应写运行时日志");
+                assert!(meta.status.is_none(), "自身状态消息不应写节点状态");
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+        // 别的节点发出的状态消息照常处理（不会被误杀）
+        match out(&n, json!({"payload": "other", "status": {"source": {"id": "other-node"}}})) {
+            TransformOut::Debug { value, meta, .. } => {
+                assert_eq!(value, json!("other"));
+                assert!(meta.to_sidebar);
+                assert!(meta.status.is_some());
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+    }
+
+    #[test]
+    fn truncates_long_strings_and_arrays_like_node_red() {
+        // 字符串超长 → 前 max 个字符 + "..."（字符数而非字节数）
+        let long = "字".repeat(1500);
+        let out = truncate_debug_value(json!(long), DEFAULT_DEBUG_MAX_LENGTH);
+        let s = out.as_str().unwrap();
+        assert_eq!(s.chars().count(), DEFAULT_DEBUG_MAX_LENGTH + 3);
+        assert!(s.ends_with("..."));
+        // 未超长原样
+        assert_eq!(truncate_debug_value(json!("ok"), DEFAULT_DEBUG_MAX_LENGTH), json!("ok"));
+        // 数组超长 → {__enc__, type:"array", data, length}，元素自身也递归截断
+        let arr: Vec<Value> = (0..1005).map(|i| json!(i)).collect();
+        match truncate_debug_value(Value::Array(arr), DEFAULT_DEBUG_MAX_LENGTH) {
+            Value::Object(m) => {
+                assert_eq!(m.get("__enc__"), Some(&json!(true)));
+                assert_eq!(m.get("type"), Some(&json!("array")));
+                assert_eq!(m.get("length"), Some(&json!(1005)));
+                assert_eq!(m.get("data").and_then(Value::as_array).map(Vec::len), Some(1000));
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+        // 对象逐键递归
+        let v = truncate_debug_value(json!({"a": {"b": "x".repeat(20)}, "n": 1}), 10);
+        assert_eq!(v["a"]["b"], json!("xxxxxxxxxx..."));
+        assert_eq!(v["n"], json!(1));
+        // 节点级 maxLength 优先，非法值（0/非数字）回退默认
+        assert_eq!(debug_max_length(&cfg(vec![("maxLength", json!(64))])), 64);
+        assert_eq!(debug_max_length(&cfg(vec![("maxLength", json!(0))])), DEFAULT_DEBUG_MAX_LENGTH);
+        assert_eq!(debug_max_length(&cfg(vec![("maxLength", json!("x"))])), DEFAULT_DEBUG_MAX_LENGTH);
     }
 }

@@ -139,6 +139,8 @@ export const CapabilityNode = memo(function CapabilityNode({ id, data, selected 
   const status = d.status as { state: string; shape?: string; text: string; ts?: number } | undefined;
   const disabled = d.disabled === true;
   const dot = status ? STATUS_COLORS[status.state] ?? STATUS_COLORS.grey : null;
+  // 输出端口标签（Node-RED `_def.outputLabels`）：inject 节点下方显示「payload: 字符串」之类的小字。
+  const portLabel = typeof d.portLabel === "string" && d.portLabel ? d.portLabel : undefined;
   // 状态行底色取画布底色（Node-RED .red-ui-flow-node-status-background = view-background），
   // 文案用中性色（Node-RED .red-ui-flow-node-status-label = secondary-text-color），状态语义由圆点承担。
   const statusBg = canvasBg;
@@ -233,7 +235,8 @@ export const CapabilityNode = memo(function CapabilityNode({ id, data, selected 
             data-status-shape={status?.shape ?? "dot"}
             data-status-row="below"
             sx={{
-              position: "absolute", left: 3, top: "calc(100% + 4px)", zIndex: 1,
+              // 有端口标签时状态行顺延到标签下方（Node-RED 同位置：标签在上、状态在下）
+              position: "absolute", left: 3, top: portLabel ? "calc(100% + 20px)" : "calc(100% + 4px)", zIndex: 1,
               display: "flex", alignItems: "center", gap: "5px",
               height: 14, pl: "3px", pr: "4px", borderRadius: "2px",
               bgcolor: statusBg, maxWidth: 260, minWidth: 0,
@@ -253,6 +256,23 @@ export const CapabilityNode = memo(function CapabilityNode({ id, data, selected 
                 overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
               }}>{status.text}</Typography>
             ) : null}
+          </Box>
+        </Tooltip>
+      )}
+      {portLabel && (
+        <Tooltip title={portLabel} arrow>
+          <Box
+            data-port-label="below"
+            sx={{
+              position: "absolute", left: 3, top: "calc(100% + 4px)", zIndex: 1,
+              maxWidth: 240, minWidth: 0, height: 14, display: "flex", alignItems: "center",
+              bgcolor: statusBg, px: "3px", borderRadius: "2px", pointerEvents: "auto",
+            }}
+          >
+            <Typography component="span" sx={{
+              fontSize: 10, lineHeight: 1, color: statusText, fontWeight: 400,
+              overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+            }}>{portLabel}</Typography>
           </Box>
         </Tooltip>
       )}
@@ -367,6 +387,10 @@ export function toFlowNodes(
               enabled: buttonCtx ? !buttonCtx.dirty && buttonCtx.running && n.d !== true : false,
               toggled: def.button.toggleKey ? n[def.button.toggleKey as keyof FlowNodeDef] !== false : true,
             } : undefined,
+            // 输出端口标签（Node-RED `_def.outputLabels`；函数字段不进 manifest，画布渲染时现算）
+            portLabel: def?.outputLabels
+              ? def.outputLabels(n as unknown as Record<string, unknown>).filter(Boolean).join(" · ")
+              : undefined,
           },
     };
   });

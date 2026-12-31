@@ -54,6 +54,9 @@ export interface CapabilityDefinition {
   rightPanelTabs?: OptionalRightPanelTab[];
   /** 画布节点上的触发按钮（Node-RED inject/debug 同款），默认无 */
   button?: NodeButtonSpec;
+  /** 输出端口标签（Node-RED `_def.outputLabels`）：画布节点下方显示，如 inject「payload: 字符串」。
+   *  函数字段，只进画布渲染，不进 manifest（manifest 只投影可序列化字段）。 */
+  outputLabels?: (config: Record<string, unknown>) => string[];
   defaultConfig: Record<string, unknown>;
   /** 引用的共享配置节点类型（如 broker / channel；对应 Node-RED defaults[k].type） */
   configNodeType?: string;
@@ -88,6 +91,65 @@ const toggle = (key: string, label: string, defaultValue = false, group?: string
  * 未标注 = 编辑器专属或只读（增删节点/连线/分组/协议地址等一律不标）。
  */
 const rt = <T extends ConfigField>(f: T): T => ({ ...f, runtimeTunable: true });
+
+/**
+ * inject 节点输出端口标签（对齐 Node-RED 20-inject.html `outputLabels`，2026-12-31）。
+ * 画布节点下方一行「payload: 字符串」「payload: 数值 · topic: 字符串」之类的小字，
+ * 一眼看懂这个触发节点会发什么。纯函数：只吃节点配置，不碰 React / 引擎。
+ *
+ * Node-RED 口径：props 不是数组（老数据）→ 视为 payload + topic 两条；最多列 5 条，
+ * 更多给「... +N」；vt=json 按解析后的实际类型显示（对象 / 数组 / 数值 / 无效的JSON对象）。
+ */
+const INJECT_TYPE_LABELS: Record<string, string> = {
+  str: "字符串",
+  num: "数值",
+  bool: "布尔值",
+  json: "JSON对象",
+  bin: "buffer",
+  date: "时间戳",
+  env: "环境变量",
+  flow: "flow.",
+  global: "global.",
+  msg: "msg.",
+  jsonata: "表达式",
+  object: "对象",
+  string: "字符串",
+  boolean: "布尔值",
+  number: "数值",
+  Array: "数组",
+  invalid: "无效的JSON对象",
+};
+
+export function injectOutputLabel(config: Record<string, unknown>): string {
+  const props: Array<Record<string, unknown>> = Array.isArray(config.props)
+    ? (config.props as Array<Record<string, unknown>>)
+    : [
+        { p: "payload", v: config.payload, vt: config.payloadType ?? "str" },
+        { p: "topic", v: config.topic, vt: "str" },
+      ];
+  const parts: string[] = [];
+  for (let i = 0; i < props.length; i++) {
+    if (i === 5) {
+      parts.push(`... +${props.length - 5}`);
+      break;
+    }
+    const prop = props[i] ?? {};
+    const name = String(prop.p ?? "payload");
+    let type = String(prop.vt ?? "str");
+    const raw = name === "payload" ? (prop.v ?? config.payload ?? "") : prop.v;
+    if (type === "json") {
+      try {
+        const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+        type = typeof parsed;
+        if (type === "object" && Array.isArray(parsed)) type = "Array";
+      } catch {
+        type = "invalid";
+      }
+    }
+    parts.push(`${name}: ${INJECT_TYPE_LABELS[type] ?? type}`);
+  }
+  return parts.join(" · ");
+}
 const select = (
   key: string,
   label: string,
@@ -158,6 +220,7 @@ export const CAPABILITIES: CapabilityDefinition[] = [
     inputs: 0,
     outputs: 1,
     button: { action: "inject", align: "left", enabledWhen: { requireSaved: true, requireRunning: true } },
+    outputLabels: (c) => [injectOutputLabel(c)],
     configSchema: [
       // group 分段（2026-12-16）：人（属性面板）与 AI（flow_catalog）共用同一份 schema，
       // 一处标注、两边同构——「属性」决定发什么消息，「触发」决定何时发。
@@ -210,8 +273,9 @@ export const CAPABILITIES: CapabilityDefinition[] = [
           } as ConfigField,
         ],
       } as ConfigField,
-      rt(text("payload", "payload（无 props 时）", "", "属性")),
-      rt(text("topic", "topic", "", "属性")),
+      // 老数据兼容：只有没有 props 数组的旧节点才用 payload/topic，现代节点这两行不显示。
+      { ...rt(text("payload", "payload（无 props 时）", "", "属性")), hidden: (c: Record<string, unknown>) => Array.isArray(c.props) } as ConfigField,
+      { ...rt(text("topic", "topic", "", "属性")), hidden: (c: Record<string, unknown>) => Array.isArray(c.props) } as ConfigField,
       // 定时重构（2026-12-17，对标 Node-RED 20-inject 四模式）：把裸 repeat 数字框 + crontab
       // 文本框合成一个可视化定时器——不触发/按间隔/时段内/指定时刻，内部仍编译成 repeat+crontab
       // 两键，与 Rust CronExpr / Agent API 消费同一份存储结构。repeat/crontab 保留在 defaultConfig
@@ -228,7 +292,8 @@ export const CAPABILITIES: CapabilityDefinition[] = [
       { ...num("repeat", "间隔(秒)", 5, 0, 86400, "触发"), hidden: () => true, runtimeTunable: true } as ConfigField,
       { ...text("crontab", "cron 表达式", "", "触发"), hidden: () => true, runtimeTunable: true } as ConfigField,
       toggle("once", "部署后立即注入一次", false, "触发"),
-      rt(num("onceDelay", "首发延迟(s)", 0.1, 0, 86400, "触发")),
+      // 对齐 Node-RED：once 没勾时「首发延迟」整行不显示。
+      { ...rt(num("onceDelay", "首发延迟(s)", 0.1, 0, 86400, "触发")), hidden: (c: Record<string, unknown>) => c.once !== true } as ConfigField,
     ],
     defaultConfig: {
       name: "定时触发",

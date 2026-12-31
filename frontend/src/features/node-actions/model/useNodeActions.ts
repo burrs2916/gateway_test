@@ -23,11 +23,14 @@ export function useNodeActions(opts: {
   // inject 属性区底部「立即注入」（list-editor inlineFooterInject 派发的事件，与编辑器同一条腿）
   useEffect(() => {
     const onInject = (e: Event) => {
-      const detail = (e as CustomEvent).detail as { nodeId?: string; flowId?: string } | undefined;
+      const detail = (e as CustomEvent).detail as { nodeId?: string; flowId?: string; props?: unknown[] } | undefined;
       const nodeId = String(detail?.nodeId ?? "");
       const flowId = String(detail?.flowId ?? tabId);
       if (!nodeId) return;
-      void probeNode(flowId, nodeId).then(() => onProbedRef.current?.()).catch((err: unknown) => {
+      // 表单当前值（可能未保存）随 `__user_inject_props__` 带给运行时（Node-RED 同款）。
+      const props = Array.isArray(detail?.props) ? detail.props : [];
+      const payload = props.length > 0 ? { __user_inject_props__: props } : undefined;
+      void probeNode(flowId, nodeId, payload).then(() => onProbedRef.current?.()).catch((err: unknown) => {
         showNotice(`注入失败：${err instanceof Error ? err.message : String(err)}`, 4000);
       });
     };

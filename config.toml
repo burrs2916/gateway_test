@@ -1,7 +1,7 @@
 # 网关配置窗口：发布后配端口即正式服务（环境变量 GATEWAY_BIND/HOST/PORT 可覆写）
 [http]
 bind = "0.0.0.0"
-port = 8084
+port = 8089
 
 # 安全策略（不配＝沿用默认值，保持本地编辑器直连开箱即用）
 [security]

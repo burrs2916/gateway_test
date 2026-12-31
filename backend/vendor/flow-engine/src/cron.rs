@@ -143,7 +143,16 @@ impl CronExpr {
 
     /// 当前本地时间是否命中。
     pub fn matches_now(&self) -> bool {
-        let now = Local::now();
+        self.matches_at(Local::now())
+    }
+
+    /// 是否 6 段（含秒）。
+    pub fn has_seconds(&self) -> bool {
+        self.has_sec
+    }
+
+    /// 指定时刻是否命中。
+    pub fn matches_at(&self, now: chrono::DateTime<Local>) -> bool {
         let weekday = match now.weekday() {
             chrono::Weekday::Sun => 0,
             chrono::Weekday::Mon => 1,
@@ -158,6 +167,43 @@ impl CronExpr {
             && self.hour.matches(now.hour())
             && self.month.matches(now.month())
             && day_week_match(&self.day, &self.week, now.day(), weekday)
+    }
+
+    /// 轮询去重：返回本次应触发的「时间片」序号（5 段 = 分钟序号，6 段 = 秒序号），None = 不触发。
+    ///
+    /// `since_slot` = 上次已触发的时间片（None = 首次）。
+    /// - 5 段 cron 忽略秒（整分钟粒度）：当前分钟命中且还没在本分钟触发过 → 返回分钟序号；
+    /// - 6 段 cron 逐秒判定：在 (since_slot, now] 里找命中秒（最多回看 5 秒，防 1s 轮询抖动漏秒）。
+    ///   之前按分钟去重会把 `*/5 * * * * *` 压成每分钟一次（Node-RED cronosjs 是每 5 秒一次）。
+    pub fn last_hit_slot(&self, since_slot: Option<i64>) -> Option<i64> {
+        self.last_hit_slot_at(Local::now().timestamp(), since_slot)
+    }
+
+    /// 同上，但以给定 unix 秒为「当前时刻」（单测用，避免依赖真实时钟）。
+    pub fn last_hit_slot_at(&self, now_sec: i64, since_slot: Option<i64>) -> Option<i64> {
+        if !self.has_sec {
+            let slot = now_sec.div_euclid(60);
+            // 时间片比当前还大 = 换了表达式（单位不同）留下的旧值：视为首次
+            let since = since_slot.filter(|s| *s <= slot);
+            if since.is_some_and(|s| s >= slot) {
+                return None;
+            }
+            let now = chrono::TimeZone::timestamp_opt(&Local, now_sec, 0).single()?;
+            return self.matches_at(now).then_some(slot);
+        }
+        let since = since_slot.filter(|s| *s <= now_sec);
+        let from = since
+            .map(|s| s + 1)
+            .unwrap_or(now_sec)
+            .max(now_sec - 5);
+        for sec in from..=now_sec {
+            if let Some(t) = chrono::TimeZone::timestamp_opt(&Local, sec, 0).single() {
+                if self.matches_at(t) {
+                    return Some(sec);
+                }
+            }
+        }
+        None
     }
 }
 
@@ -309,5 +355,46 @@ mod tests {
         let never = CronExpr::parse("0 0 1 2 3-4 *").unwrap();
         // 不强制断言 false（当前恰好 2 月 1 日且周一 3-4 会命中），只保证不 panic
         let _ = never.matches_now();
+    }
+
+    // ── 轮询去重时间片（2026-12-31）：6 段（含秒）必须按秒触发，不能被压成每分钟一次 ──
+    // 1700000000 = 本地 2023-11-15 06:13:20（秒=20，%5==0；分=13，%5!=0）——用固定时刻避免依赖真实时钟。
+    const T0: i64 = 1_700_000_000;
+
+    #[test]
+    fn six_field_cron_fires_every_matched_second() {
+        let c = CronExpr::parse("*/5 * * * * *").unwrap();
+        assert!(c.has_seconds());
+        // 首次命中（T0 秒=20，命中 */5）
+        assert_eq!(c.last_hit_slot_at(T0, None), Some(T0));
+        // 同一秒内再轮询：不重复触发
+        assert_eq!(c.last_hit_slot_at(T0, Some(T0)), None);
+        // 1s 后（秒=21）：不命中
+        assert_eq!(c.last_hit_slot_at(T0 + 1, Some(T0)), None);
+        // 到秒=25：命中（从上次 20 起只回看 5 秒内）
+        assert_eq!(c.last_hit_slot_at(T0 + 5, Some(T0)), Some(T0 + 5));
+        // 轮询抖动漏了 1 秒（上次触发在秒 20，秒 26 才轮询）：回看窗口内仍能补到秒 25 那一次
+        assert_eq!(c.last_hit_slot_at(T0 + 6, Some(T0)), Some(T0 + 5));
+        // 下一次：上次 25，秒 31 轮询 → 补到秒 30
+        assert_eq!(c.last_hit_slot_at(T0 + 11, Some(T0 + 5)), Some(T0 + 10));
+        // 未命中秒：首次轮询落在秒=21，不触发
+        assert_eq!(c.last_hit_slot_at(T0 + 1, None), None);
+    }
+
+    #[test]
+    fn five_field_cron_still_dedupes_per_minute() {
+        let c = CronExpr::parse("* * * * *").unwrap();
+        assert!(!c.has_seconds());
+        let minute_slot = T0.div_euclid(60);
+        assert_eq!(c.last_hit_slot_at(T0, None), Some(minute_slot));
+        // 同一分钟内再轮询：不重复
+        assert_eq!(c.last_hit_slot_at(T0 + 30, Some(minute_slot)), None);
+        // 下一分钟：触发
+        assert_eq!(c.last_hit_slot_at(T0 + 60, Some(minute_slot)), Some(minute_slot + 1));
+        // 换了表达式留下的「秒级」旧时间片（比当前分钟片大）：视为首次，不卡死
+        assert_eq!(c.last_hit_slot_at(T0, Some(T0)), Some(minute_slot));
+        // 分钟不匹配的表达式不触发
+        let every5 = CronExpr::parse("*/5 * * * *").unwrap();
+        assert_eq!(every5.last_hit_slot_at(T0, None), None); // 分=13 不命中 */5
     }
 }

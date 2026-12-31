@@ -160,19 +160,7 @@ pub fn evaluate_prop_value(
             }
         }
         // 手动：Buffer。已有 Buffer 形状原样透传；字符串按 base64 解码。
-        "bin" => match raw {
-            Value::Object(o)
-                if o.get("type").and_then(|v| v.as_str()) == Some("Buffer")
-                    && o.get("data").is_some_and(|v| v.is_array()) =>
-            {
-                Ok(raw.clone())
-            }
-            Value::String(s) => Ok(serde_json::json!({
-                "type": "Buffer",
-                "data": decode_base64(s)?,
-            })),
-            _ => Err(FlowError::Config("bin 类型需要 base64 字符串或 Buffer 对象".into())),
-        },
+        "bin" => bin_value(raw),
         // 自动：flow / global 上下文（change 节点 `set flow.x / global.x` 写入）
         "flow" | "global" => {
             let path = raw.as_str().unwrap_or("").trim();
@@ -193,17 +181,8 @@ pub fn evaluate_prop_value(
                 .cloned()
                 .ok_or_else(|| FlowError::Config(format!("msg.{path} 不存在")))
         }
-        // 自动：环境变量
-        "env" => {
-            let name = raw.as_str().unwrap_or("").trim();
-            if name.is_empty() {
-                return Err(FlowError::Config("环境变量名不能为空".into()));
-            }
-            // 先读应用内自定义 env，未命中回落进程环境变量
-            crate::context::context().get("env", "", name)
-                .or_else(|| std::env::var(name).ok().map(Value::String))
-                .ok_or_else(|| FlowError::Config(format!("环境变量 {name} 不存在")))
-        }
+        // 自动：环境变量（对齐 Node-RED RED.util.evaluateEnvProperty）
+        "env" => env_value(raw),
         // 自动：JSONata 表达式（对本次 msg 求值）
         "jsonata" => {
             let expr = raw.as_str().unwrap_or("").trim();
@@ -213,6 +192,102 @@ pub fn evaluate_prop_value(
             Ok(crate::jsonata::eval_scoped(expr, msg.cloned().as_ref().unwrap_or(&Value::Null), "inject", flow_id)?)
         }
         other => Err(FlowError::Config(format!("未知注入类型 {other}"))),
+    }
+}
+
+/// 读一个环境变量：先读应用内自定义 env，未命中回落进程环境变量。
+fn env_lookup(name: &str) -> Option<Value> {
+    crate::context::context()
+        .get("env", "", name)
+        .or_else(|| std::env::var(name).ok().map(Value::String))
+}
+
+/// 对齐 Node-RED `RED.util.evaluateEnvProperty`：
+/// - `${NAME}` → 整段取该变量（保留原类型）；
+/// - `前缀${A}中段${B}后缀` → 混合插值，逐段替换成字符串；
+/// - `NAME` → 直接取该变量；
+/// 未定义的变量给空串（Node-RED 同款，不抛错）。
+fn env_value(raw: &Value) -> FlowResult<Value> {
+    let text = raw.as_str().unwrap_or("").trim();
+    if text.is_empty() {
+        return Err(FlowError::Config("环境变量名不能为空".into()));
+    }
+    let as_text = |v: Value| match v {
+        Value::String(s) => s,
+        other => other.to_string(),
+    };
+    // 整段 `${NAME}`（内部不允许再出现 `}`，与 Node-RED /^\${[^}]+}$/ 一致）
+    if let Some(inner) = text.strip_prefix("${").and_then(|s| s.strip_suffix('}')) {
+        if !inner.is_empty() && !inner.contains('}') {
+            return Ok(env_lookup(inner).unwrap_or(Value::String(String::new())));
+        }
+    }
+    if text.contains("${") {
+        // 混合插值：FOO${ENV_VAR}BAR
+        let mut out = String::new();
+        let mut rest = text;
+        while let Some(start) = rest.find("${") {
+            out.push_str(&rest[..start]);
+            let after = &rest[start + 2..];
+            let Some(end) = after.find('}') else {
+                // 没闭合的 `${` 原样保留
+                out.push_str(&rest[start..]);
+                rest = "";
+                break;
+            };
+            let name = &after[..end];
+            if let Some(v) = env_lookup(name) {
+                out.push_str(&as_text(v));
+            }
+            rest = &after[end + 1..];
+        }
+        out.push_str(rest);
+        return Ok(Value::String(out));
+    }
+    Ok(env_lookup(text).unwrap_or(Value::String(String::new())))
+}
+
+/// Buffer 取值，兼容三种口径：
+/// - Node-RED 已编码的 `{type:"Buffer", data:[...]}` → 原样透传；
+/// - Node-RED typedInput 存的 JSON 字节数组（`"[104,105]"` 或数组值）→ 字节；
+/// - JSON 字符串（`"\"hi\""`）→ 按 UTF-8 取字节（Node-RED `Buffer.from(string)`）；
+/// - 其它字符串 → 按 base64 解码（本编辑器历史口径）。
+fn bin_value(raw: &Value) -> FlowResult<Value> {
+    let bytes_to_value = |data: Vec<u8>| {
+        serde_json::json!({ "type": "Buffer", "data": data })
+    };
+    let array_to_bytes = |arr: &[Value]| -> FlowResult<Vec<u8>> {
+        arr.iter()
+            .map(|v| {
+                v.as_u64()
+                    .filter(|n| *n <= 255)
+                    .map(|n| n as u8)
+                    .ok_or_else(|| FlowError::Config("bin 字节数组元素必须是 0~255 的整数".into()))
+            })
+            .collect()
+    };
+    match raw {
+        Value::Object(o)
+            if o.get("type").and_then(|v| v.as_str()) == Some("Buffer")
+                && o.get("data").is_some_and(|v| v.is_array()) =>
+        {
+            Ok(raw.clone())
+        }
+        Value::Array(arr) => Ok(bytes_to_value(array_to_bytes(arr)?)),
+        Value::String(s) => {
+            let trimmed = s.trim();
+            if let Ok(parsed) = serde_json::from_str::<Value>(trimmed) {
+                match parsed {
+                    Value::Array(arr) => return Ok(bytes_to_value(array_to_bytes(&arr)?)),
+                    Value::String(inner) => return Ok(bytes_to_value(inner.into_bytes())),
+                    _ => {}
+                }
+            }
+            Ok(bytes_to_value(decode_base64(s)?))
+        }
+        _ => Err(FlowError::Config(
+            "bin 类型需要 base64 字符串、JSON 字节数组或 Buffer 对象".into(),
+        )),
     }
 }
 
@@ -246,9 +321,25 @@ pub fn build_inject_msg(node: &RuntimeNode, inbound: Option<&Value>) -> FlowResu
         .get("__flow_id__")
         .and_then(|v| v.as_str())
         .unwrap_or("default");
-    let effective_msg = inbound.cloned().or_else(|| context().get_msg(&node.id));
-    let Some(props) = node.config.get("props").and_then(|v| v.as_array()) else {
-        return Ok(inbound.cloned().unwrap_or(serde_json::json!({
+    // Node-RED 同款 `__user_inject_props__`：手动注入请求可携带一组 `[{p,v,vt}]`，
+    // 本次注入改用这些属性（编辑器属性面板「立即注入」把表单当前值带过来，未保存也生效）。
+    // 该控制字段本身不能混进注入出来的消息（Node-RED 同样 delete）。
+    let user_props: Option<Vec<Value>> = inbound
+        .and_then(|v| v.get("__user_inject_props__"))
+        .and_then(|v| v.as_array())
+        .cloned();
+    let cleaned_inbound: Option<Value> = inbound.map(|v| match v {
+        Value::Object(m) if m.contains_key("__user_inject_props__") => {
+            let mut m = m.clone();
+            m.remove("__user_inject_props__");
+            Value::Object(m)
+        }
+        other => other.clone(),
+    });
+    let effective_msg = cleaned_inbound.clone().or_else(|| context().get_msg(&node.id));
+    let config_props = node.config.get("props").and_then(|v| v.as_array());
+    let Some(props) = user_props.as_ref().or(config_props) else {
+        return Ok(cleaned_inbound.unwrap_or_else(|| serde_json::json!({
             "payload": node.config.get("payload").cloned().unwrap_or(Value::Null),
             "topic": node.config.get("topic").cloned().unwrap_or(Value::Null),
         })));
@@ -341,24 +432,20 @@ impl NodeExecutor for InjectExec {
         };
         // 非法表达式如实报错（引擎退避+红点可见），绝不静默降级成周期注入。
         let cron = CronExpr::parse(expr)?;
-        if !cron.matches_now() {
-            // 未命中：空轮询，引擎不路由、不退避（对齐 mqtt 收件箱空等语义）。
-            return Ok(Value::Null);
-        }
-        // 命中但同一分钟内已触发过则跳过——1s 轮询 + 5 段忽略秒，靠 flow 上下文去重。
+        // 去重时间片（flow 上下文）：5 段 cron 按分钟、6 段（含秒）按秒——
+        // 之前一律按分钟，`*/5 * * * * *` 会被压成每分钟一次（Node-RED cronosjs 是每 5 秒一次）。
         let flow_id = node
             .config
             .get("__flow_id__")
             .and_then(|v| v.as_str())
             .unwrap_or("default");
         let key = format!("__cron_last_{}", node.id);
-        let minute = (now_ms() / 60_000) as i64;
-        if let Some(last) = context().get("flow", flow_id, &key).and_then(|v| v.as_i64()) {
-            if last == minute {
-                return Ok(Value::Null);
-            }
-        }
-        context().set("flow", flow_id, &key, serde_json::json!(minute));
+        let since = context().get("flow", flow_id, &key).and_then(|v| v.as_i64());
+        // 未命中：空轮询，引擎不路由、不退避（对齐 mqtt 收件箱空等语义）。
+        let Some(slot) = cron.last_hit_slot(since) else {
+            return Ok(Value::Null);
+        };
+        context().set("flow", flow_id, &key, serde_json::json!(slot));
         build_inject_msg(node, None)
     }
 }
@@ -409,6 +496,40 @@ mod tests {
                 "raw": {"type": "Buffer", "data": [104, 105]}
             })
         );
+    }
+
+    // 用例②：自动取值——date / env / flow / global / msg / jsonata
+    // Node-RED 同款 `__user_inject_props__`：本次注入改用请求携带的属性，且控制字段不进消息。
+    #[tokio::test]
+    async fn user_inject_props_override_config_props() {
+        let _guard = crate::context::test_guard();
+        context().clear();
+        let node = inject_node(
+            Map::from_iter([(
+                "props".into(),
+                serde_json::json!([{"p": "payload", "v": "from-config", "vt": "str"}]),
+            )]),
+            "f1",
+        );
+        // 属性面板当前表单值（未保存）优先于已部署配置
+        let inbound = serde_json::json!({
+            "__user_inject_props__": [
+                {"p": "payload", "v": "from-form", "vt": "str"},
+                {"p": "topic", "v": "t/1", "vt": "str"}
+            ]
+        });
+        let msg = build_inject_msg(&node, Some(&inbound)).unwrap();
+        assert_eq!(msg, serde_json::json!({"payload": "from-form", "topic": "t/1"}));
+        assert!(msg.get("__user_inject_props__").is_none(), "控制字段不能混进注入消息");
+        // vt=msg 求值时也看不到控制字段
+        let inbound2 = serde_json::json!({
+            "__user_inject_props__": [{"p": "echo", "v": "__user_inject_props__", "vt": "msg"}],
+            "other": 1
+        });
+        assert!(build_inject_msg(&node, Some(&inbound2)).is_err());
+        // 没有控制字段时照常读配置 props
+        let plain = build_inject_msg(&node, Some(&serde_json::json!({}))).unwrap();
+        assert_eq!(plain, serde_json::json!({"payload": "from-config"}));
     }
 
     // 用例②：自动取值——date / env / flow / global / msg / jsonata
@@ -530,20 +651,31 @@ mod tests {
     async fn cron_fires_once_per_minute_and_reports_bad_expr() {
         let _guard = crate::context::test_guard();
         context().clear();
-        let cfg = Map::from_iter([
-            ("crontab".into(), serde_json::json!("* * * * * *")),
-            (
-                "props".into(),
-                serde_json::json!([{"p": "payload", "v": "tick", "vt": "str"}]),
-            ),
-        ]);
-        let node = inject_node(cfg, "f1");
-        // 首次命中：产出消息
-        let hit = InjectExec.poll(&node).await.unwrap();
-        assert_eq!(hit, serde_json::json!({"payload": "tick"}));
-        // 同一分钟内再 poll：被去重成空轮询
-        let dup = InjectExec.poll(&node).await.unwrap();
-        assert!(dup.is_null(), "同一分钟只触发一次");
+        let props = serde_json::json!([{"p": "payload", "v": "tick", "vt": "str"}]);
+        let tick = serde_json::json!({"payload": "tick"});
+
+        // 5 段 cron：按分钟去重（本分钟触发过 → 空轮询；上一分钟触发过 → 本分钟触发）
+        let five = inject_node(
+            Map::from_iter([("crontab".into(), serde_json::json!("* * * * *")), ("props".into(), props.clone())]),
+            "f1",
+        );
+        let minute = chrono::Local::now().timestamp().div_euclid(60);
+        context().set("flow", "f1", "__cron_last_inj", serde_json::json!(minute));
+        assert!(InjectExec.poll(&five).await.unwrap().is_null(), "5 段：同一分钟只触发一次");
+        context().set("flow", "f1", "__cron_last_inj", serde_json::json!(minute - 1));
+        assert_eq!(InjectExec.poll(&five).await.unwrap(), tick, "5 段：新的一分钟应触发");
+
+        // 6 段 cron（含秒）：按秒去重——上一秒触发过 → 本秒触发；同一秒内再 poll → 空轮询
+        let six = inject_node(
+            Map::from_iter([("crontab".into(), serde_json::json!("* * * * * *")), ("props".into(), props)]),
+            "f1",
+        );
+        let sec = chrono::Local::now().timestamp();
+        context().set("flow", "f1", "__cron_last_inj", serde_json::json!(sec - 1));
+        assert_eq!(InjectExec.poll(&six).await.unwrap(), tick, "6 段：每秒都命中");
+        if chrono::Local::now().timestamp() == sec {
+            assert!(InjectExec.poll(&six).await.unwrap().is_null(), "6 段：同一秒只触发一次");
+        }
 
         let bad = inject_node(
             Map::from_iter([("crontab".into(), serde_json::json!("bad expr"))]),
@@ -551,5 +683,53 @@ mod tests {
         );
         assert!(InjectExec.poll(&bad).await.is_err(), "非法 cron 应报 Config 错误");
         context().clear();
+    }
+
+    // env：${VAR} 整段取值、混合插值、裸名直取、未定义给空串（Node-RED evaluateEnvProperty 口径）
+    #[tokio::test]
+    async fn env_supports_braces_and_mixed_interpolation() {
+        let _guard = crate::context::test_guard();
+        context().clear();
+        std::env::set_var("IDAQ_INJ_ENV_A", "alpha");
+        std::env::set_var("IDAQ_INJ_ENV_B", "beta");
+        let ev = |v: &str| evaluate_prop_value("env", &serde_json::json!(v), None, "f1");
+        assert_eq!(ev("IDAQ_INJ_ENV_A").unwrap(), serde_json::json!("alpha"));
+        assert_eq!(ev("${IDAQ_INJ_ENV_A}").unwrap(), serde_json::json!("alpha"));
+        assert_eq!(
+            ev("x-${IDAQ_INJ_ENV_A}-${IDAQ_INJ_ENV_B}-y").unwrap(),
+            serde_json::json!("x-alpha-beta-y")
+        );
+        // 未定义变量：Node-RED 同款给空串，不报错
+        assert_eq!(ev("${IDAQ_INJ_ENV_MISSING}").unwrap(), serde_json::json!(""));
+        assert_eq!(ev("IDAQ_INJ_ENV_MISSING").unwrap(), serde_json::json!(""));
+        assert_eq!(
+            ev("a${IDAQ_INJ_ENV_MISSING}b").unwrap(),
+            serde_json::json!("ab")
+        );
+        // 应用内自定义 env 优先于进程环境变量（${VAR} 也走同一查找）
+        context().set("env", "", "IDAQ_INJ_ENV_A", serde_json::json!("app-alpha"));
+        assert_eq!(ev("${IDAQ_INJ_ENV_A}").unwrap(), serde_json::json!("app-alpha"));
+        assert_eq!(ev("v=${IDAQ_INJ_ENV_A}").unwrap(), serde_json::json!("v=app-alpha"));
+        // 空名报错；没闭合的 ${ 原样保留
+        assert!(ev("  ").is_err());
+        assert_eq!(ev("a${b").unwrap(), serde_json::json!("a${b"));
+        std::env::remove_var("IDAQ_INJ_ENV_A");
+        std::env::remove_var("IDAQ_INJ_ENV_B");
+        context().clear();
+    }
+
+    // bin：Node-RED 的 JSON 字节数组 / JSON 字符串 / Buffer 对象，以及本编辑器历史 base64 字符串
+    #[tokio::test]
+    async fn bin_accepts_node_red_shapes() {
+        let _guard = crate::context::test_guard();
+        let bin = |raw: Value| evaluate_prop_value("bin", &raw, None, "f1");
+        let expect = serde_json::json!({"type": "Buffer", "data": [104, 105]});
+        assert_eq!(bin(serde_json::json!("aGk=")).unwrap(), expect, "base64 字符串");
+        assert_eq!(bin(serde_json::json!("[104,105]")).unwrap(), expect, "JSON 数组字符串（Node-RED typedInput 存法）");
+        assert_eq!(bin(serde_json::json!([104, 105])).unwrap(), expect, "JSON 数组值");
+        assert_eq!(bin(serde_json::json!("\"hi\"")).unwrap(), expect, "JSON 字符串按 UTF-8 取字节");
+        assert_eq!(bin(expect.clone()).unwrap(), expect, "Buffer 对象原样透传");
+        assert!(bin(serde_json::json!("[104,300]")).is_err(), "越界字节应报错");
+        assert!(bin(serde_json::json!(42)).is_err(), "数字不是合法 bin 取值");
     }
 }

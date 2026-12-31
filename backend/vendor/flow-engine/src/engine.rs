@@ -384,6 +384,11 @@ async fn capture_debug(
     property: String,
     meta: DebugMeta,
 ) {
+    // 对齐 Node-RED debugMaxLength：捕获值（字符串/数组）按上限截断，避免超大报文把捕获通道和前端撑爆。
+    let value = crate::executors::debug::truncate_debug_value(
+        value,
+        crate::executors::debug::debug_max_length(&node.config),
+    );
     // ── ① tostatus：写节点状态点（auto/msg/jsonata/counter + error/status 转发）──
     if let Some(status) = meta.status {
         let mut state = "grey".to_string();
@@ -781,6 +786,39 @@ impl FlowEngine {
         self.emit_with_msg_id(node_id, payload).await.map(|_| ())
     }
 
+    /// 运行态改单个节点的配置键（节点按钮 toggle 的即时语义，对齐 Node-RED：点了立刻生效，
+    /// 不等重新部署）。只改内存里的运行时配置并重建该节点任务；不动它的状态点（toggle
+    /// 不该把调试计数/状态文字冲成「已部署」），也不写任何工程文件。
+    pub async fn patch_node_config(
+        &mut self,
+        node_id: &str,
+        patch: &serde_json::Map<String, Value>,
+    ) -> FlowResult<()> {
+        let Some(idx) = self.graph.nodes.iter().position(|n| n.id == node_id) else {
+            return Err(FlowError::Config(format!("节点 {node_id} 不存在")));
+        };
+        for (k, v) in patch {
+            self.graph.nodes[idx].config.insert(k.clone(), v.clone());
+        }
+        let node = self.graph.nodes[idx].clone();
+        if node.kind == NodeKind::Config {
+            return Ok(());
+        }
+        if let Some(old) = self.tasks.remove(node_id) {
+            old.abort();
+        }
+        let ty = node
+            .config
+            .get("type")
+            .and_then(|v| v.as_str())
+            .unwrap_or("");
+        let executor = crate::registry::builtin().get(ty);
+        let (id, tx, handle) = spawn_node(node, executor, self.ctx.clone(), self.flow_id.clone());
+        self.tasks.insert(id, handle);
+        self.ctx.senders.write().await.insert(node_id.to_string(), tx);
+        Ok(())
+    }
+
     /// 与 emit 同源，但返回本次投递的 msg_id——供 HTTP 入口等需要「发出请求→等对应响应」
     /// 的场景按 msg_id 从路由日志里认领回包（msg_id 沿整条连线链透传，不被 transform 改写）。
     pub async fn emit_with_msg_id(&self, node_id: &str, payload: Value) -> FlowResult<String> {
@@ -1008,6 +1046,48 @@ mod tests {
         }
         assert!(ok, "active=false 时 tostatus 状态点仍应写入");
         assert!(capture.try_recv().is_err(), "active=false 不应写调试侧栏捕获通道");
+        engine.stop().await.unwrap();
+    }
+
+    /// 节点按钮 toggle 的运行时语义（Node-RED 同款）：运行态改配置立刻生效，不等重新部署。
+    #[tokio::test]
+    async fn patch_node_config_toggles_debug_active_live() {
+        let cfg = json!({"active": true, "tosidebar": true});
+        let mut engine = FlowEngine::start(graph_debug_with(cfg)).await.unwrap();
+        let mut capture = engine.subscribe_debug_capture();
+        engine.emit("dbg", json!({"payload": 1})).await.unwrap();
+        let first = tokio::time::timeout(Duration::from_secs(2), capture.recv())
+            .await
+            .expect("启用时应捕获")
+            .unwrap();
+        assert_eq!(first.value, json!(1));
+
+        // 运行态关掉：不重新部署，下一条立刻不再进调试侧栏
+        engine
+            .patch_node_config("dbg", json!({"active": false}).as_object().unwrap())
+            .await
+            .unwrap();
+        engine.emit("dbg", json!({"payload": 2})).await.unwrap();
+        tokio::time::sleep(Duration::from_millis(80)).await;
+        assert!(capture.try_recv().is_err(), "active=false 后不应再写调试侧栏");
+
+        // 再打开：恢复捕获
+        engine
+            .patch_node_config("dbg", json!({"active": true}).as_object().unwrap())
+            .await
+            .unwrap();
+        engine.emit("dbg", json!({"payload": 3})).await.unwrap();
+        let again = tokio::time::timeout(Duration::from_secs(2), capture.recv())
+            .await
+            .expect("重新启用后应捕获")
+            .unwrap();
+        assert_eq!(again.value, json!(3));
+
+        // 不存在的节点如实报错（不静默）
+        assert!(engine
+            .patch_node_config("nope", json!({"active": true}).as_object().unwrap())
+            .await
+            .is_err());
         engine.stop().await.unwrap();
     }
 

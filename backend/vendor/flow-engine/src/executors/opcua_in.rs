@@ -1600,8 +1600,14 @@ mod tests {
     use std::collections::HashMap;
 
     fn node(cfg: Value) -> RuntimeNode {
+        node_with_id("n_opc_1", cfg)
+    }
+
+    /// 指定节点 id：全局 SESSIONS 按节点 id 建键，并行跑的两个网络用例必须各用各的 id，
+    /// 否则会互相顶掉会话（一个用例的 poll 拿到另一个假服务端的数据）。
+    fn node_with_id(id: &str, cfg: Value) -> RuntimeNode {
         RuntimeNode {
-            id: "n_opc_1".into(),
+            id: id.into(),
             kind: NodeKind::Inject,
             wires: vec![vec![]],
             config: cfg.as_object().cloned().unwrap_or_else(Map::new),
@@ -2117,7 +2123,7 @@ mod tests {
         let (host, port, seen, handle) = fake_server().await;
         let endpoint = format!("opc.tcp://{host}:{port}");
         let exec = OpcUaInExec::new();
-        let n = node(json!({
+        let n = node_with_id("n_opc_poll", json!({
             "endpoint": endpoint,
             "nodeIds": ["ns=2;s=Temperature"],
             "publishingMs": 200,
@@ -2174,7 +2180,7 @@ mod tests {
         let port = listener.local_addr().unwrap().port();
         drop(listener);
         let exec = OpcUaInExec::new();
-        let n = node(json!({
+        let n = node_with_id("n_opc_refused", json!({
             "endpoint": format!("opc.tcp://127.0.0.1:{port}"),
             "nodeIds": ["ns=2;s=A"],
             "timeout": 800,

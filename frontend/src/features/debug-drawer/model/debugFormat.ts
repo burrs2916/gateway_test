@@ -34,6 +34,19 @@ export const isScalarValue = (value: unknown): boolean => {
   return k === "string" || k === "number" || k === "boolean" || k === "null";
 };
 
+/**
+ * 引擎截断标记（对齐 Node-RED encodeObject）：{__enc__:true,type:"array",data,length}。
+ * 数组超过捕获上限时引擎只留前 N 项，这里还原成「原长度 + 前几项」的展示口径。
+ */
+export function decodeTruncatedArray(value: unknown): { data: unknown[]; length: number } | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const o = value as Record<string, unknown>;
+  if (o.__enc__ === true && o.type === "array" && Array.isArray(o.data)) {
+    return { data: o.data, length: typeof o.length === "number" ? o.length : o.data.length };
+  }
+  return null;
+}
+
 /** 对象/数组的一行摘要：对象列前 3 个键，数组给长度 + 前 3 项。 */
 export function summarizeValue(value: unknown, maxLen = 96): string {
   const kind = valueKind(value);
@@ -45,6 +58,11 @@ export function summarizeValue(value: unknown, maxLen = 96): string {
     const arr = value as unknown[];
     text = arr.length === 0 ? "[]" : `[${arr.length} 项] ${safeJson(arr.slice(0, 3))}`;
   } else {
+    const truncated = decodeTruncatedArray(value);
+    if (truncated) {
+      text = `[${truncated.length} 项·已截断] ${safeJson(truncated.data.slice(0, 3))}`;
+      return text.length > maxLen ? `${text.slice(0, maxLen)}…` : text;
+    }
     try {
       const obj = value as Record<string, unknown>;
       const keys = Object.keys(obj ?? {});
@@ -71,6 +89,10 @@ function safeJson(value: unknown): string {
 /** 展开视图：缩进 2 的 JSON（字符串原样、不做二次转义）。 */
 export function prettyValue(value: unknown): string {
   if (typeof value === "string") return value;
+  const truncated = decodeTruncatedArray(value);
+  if (truncated) {
+    return `[共 ${truncated.length} 项，已按捕获上限截断，仅显示前 ${truncated.data.length} 项]\n${JSON.stringify(truncated.data, null, 2)}`;
+  }
   try {
     return JSON.stringify(value, null, 2) ?? String(value);
   } catch {

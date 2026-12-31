@@ -71,11 +71,11 @@ export const fetchNodeStatuses = (): Promise<NodeStatus[]> => getJson<NodeStatus
 export const fetchRunningFlows = (): Promise<RuntimeFlowSnapshot[]> => getJson<RuntimeFlowSnapshot[]>("/flows");
 
 /** 注入一次（inject 节点左侧按钮）：POST /flows/:id/probe。 */
-export async function probeNode(flowId: string, nodeId: string): Promise<void> {
+export async function probeNode(flowId: string, nodeId: string, payload: unknown = {}): Promise<void> {
   const res = await fetch(`/flows/${encodeURIComponent(flowId)}/probe`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ nodeId, payload: {} }),
+    body: JSON.stringify({ nodeId, payload }),
   });
   if (!res.ok) throw new Error(await errorText(res));
 }
